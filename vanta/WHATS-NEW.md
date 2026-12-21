@@ -1,3 +1,5 @@
 - Sound: music, effects and a voice for the welcome and the invitation
 - Every line is still shown on screen, so it works with the sound off
 - Mute from the tab's speaker, the corner switch, or Settings › Accessibility
+- "Do you accept?" understands more ways of saying yes, in more languages
+- A new opening for the title card

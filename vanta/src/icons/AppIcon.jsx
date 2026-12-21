@@ -4,6 +4,8 @@
 const SRC = import.meta.glob('../assets/ui/icons/*.webp', { eager: true, import: 'default' });
 const ICON = Object.fromEntries(Object.entries(SRC).map(([k, v]) => [k.split('/').pop().replace('.webp', ''), v]));
 
+export const appIconSrc = app => ICON[app] || ICON.vanta;
+
 export function AppIcon({ app, size = 48 }) {
   return <img className="app-icon" src={ICON[app] || ICON.vanta} width={size} height={size} alt="" draggable={false} />;
 }

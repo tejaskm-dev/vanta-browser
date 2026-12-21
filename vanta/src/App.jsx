@@ -17,6 +17,8 @@ import { StepName } from './pages/StepName.jsx';
 import { StepImport } from './pages/StepImport.jsx';
 import { StepSetup } from './pages/StepSetup.jsx';
 import { Browser } from './browser/Browser.jsx';
+import { AppWindow } from './apps/AppWindow.jsx';
+import { CrashGuard } from './components/Crash.jsx';
 import { DEV } from './lib/dev.js';
 import { setTitle } from './lib/native.js';
 import { setupDone, markSetupDone } from './lib/firstrun.js';
@@ -54,6 +56,7 @@ export default function App() {
   }, [data]);
 
   if (stage === 'browser') return <Browser />;
+  if (stage === 'app') return <CrashGuard name="VANTA"><AppWindow /></CrashGuard>;
 
   if (stage === 'intro') {
     return <IntroStage code={data.code} startAt={HANDOFF} onTitle={setTitle} onStart={() => { markSetupDone(); setTitle('VANTA'); setStage('browser'); }} />;

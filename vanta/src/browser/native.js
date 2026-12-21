@@ -25,6 +25,12 @@ export const web = {
   inspect: tid => call('web_inspect', { label: webLabel(tid) }),
 };
 
+export function onOpenUrl(fn) {
+  if (!isTauri) return () => {};
+  const p = getCurrentWindow().listen('open-url', e => fn(e.payload));
+  return () => p.then(un => un());
+}
+
 export function onWebEvent(fn) {
   if (!isTauri) return () => {};
   const p = listen('web', e => {

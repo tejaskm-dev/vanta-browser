@@ -20,6 +20,8 @@ export const PAGES = {
   terminal: 'Terminal',
   editor: 'Text Editor',
   viewer: 'Image Viewer',
+  player: 'Videos',
+  papers: 'Document Viewer',
   flags: 'Experiments',
   version: 'About Version',
   about: 'About VANTA',

@@ -12,6 +12,8 @@ export function appFor(path) {
   if (n.type === 'dir') return 'files';
   const type = typeOf(path.split('/').pop());
   if (type === 'image') return 'viewer';
+  if (type === 'video' || type === 'audio') return 'player';
+  if (type === 'pdf') return 'papers';
   if (n.binary) return null;
   if (TEXTY.includes(type)) return 'editor';
   return null;

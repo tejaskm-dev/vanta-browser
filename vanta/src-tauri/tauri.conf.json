@@ -25,7 +25,13 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$DOWNLOAD/**"
+        ]
+      }
     },
     "macOSPrivateApi": true
   },
@@ -38,6 +44,40 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "createUpdaterArtifacts": true,
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
+    },
+    "linux": {
+      "deb": {
+        "section": "web",
+        "depends": [
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-base"
+        ],
+        "recommends": [
+          "gstreamer1.0-libav"
+        ]
+      },
+      "rpm": {},
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
+    "category": "Productivity",
+    "shortDescription": "VANTA browser"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhCM0JFNjAxMDFGRUZBOUYKUldTZit2NEJBZVk3aS9DQ0lWK0h4TUV1aGMxMFliZiswZVNxeUduQzB3QU4valpkMC8vZDB6SHMK",
+      "endpoints": [
+        "https://github.com/tejaskm-dev/vanta-browser/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

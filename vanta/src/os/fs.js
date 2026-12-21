@@ -1,7 +1,7 @@
 // VANTA's own disk. A tree kept in localStorage; nothing here touches the real
 // filesystem. Files, Terminal, the text editor and DevTools all share it.
 import { useSyncExternalStore } from 'react';
-import { buildDisk } from './disk.js';
+import { buildDisk, DISK_REV, MEDIA } from './disk.js';
 import { userName, homeDir } from './user.js';
 
 const KEY = 'vanta.fs.v1';
@@ -24,17 +24,52 @@ function boot() {
   if (root) return;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved && saved.user === userName()) { root = saved.root; return; }
+    if (saved && saved.user === userName()) {
+      root = saved.root;
+      if ((saved.rev || 1) < DISK_REV) { upgrade(); save(); }
+      return;
+    }
   } catch { /* rebuild */ }
   root = buildDisk(userName());
   save();
+}
+
+// Disks made by an older VANTA get the media files added since, unless the
+// player already moved or deleted them.
+function upgrade() {
+  for (const [path, info] of Object.entries(MEDIA(userName()))) {
+    const parts = path.split('/').filter(Boolean);
+    const name = parts.pop();
+    let dir = root;
+    for (const p of parts) { dir = dir?.children?.[p]; }
+    if (!dir || dir.type !== 'dir') continue;
+    const have = dir.children[name];
+    if (have && have.type === 'file') Object.assign(have, { size: info.size, src: info.src, poster: info.poster, binary: true });
+    else if (!have) dir.children[name] = { type: 'file', content: '', binary: true, mtime: info.mtime || now(), mode: '-rw-r--r--', owner: userName(), ...info };
+  }
+}
+
+// Every VANTA window has its own copy of the disk; when another window saves,
+// take its copy so Files, Terminal and the browser agree.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY || !e.newValue || !root) return;
+    try {
+      const saved = JSON.parse(e.newValue);
+      if (saved?.user !== userName()) return;
+      clearTimeout(timer);
+      root = saved.root;
+      version++;
+      subs.forEach(f => f());
+    } catch { /* ignore a half-written copy */ }
+  });
 }
 
 let timer = 0;
 function save() {
   clearTimeout(timer);
   timer = setTimeout(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ user: userName(), root })); } catch { /* disk full */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ user: userName(), rev: DISK_REV, root })); } catch { /* disk full */ }
   }, 200);
 }
 function changed() { version++; save(); subs.forEach(f => f()); }
@@ -135,6 +170,21 @@ export function write(path, content, { cwd, append = false } = {}) {
   dir.children[name] = { type: 'file', content: append && old ? (old.content || '') + content : content, mtime: now(), mode: old?.mode || '-rw-r--r--', owner: userName() };
   dir.mtime = now();
   changed();
+}
+
+// A website download, saved for real on this computer, shown in ~/Downloads.
+// Small text files are copied in so the editor and terminal can read them.
+export function addDownload(name, real, size, text) {
+  const dir = normalize('~/Downloads');
+  if (!isDir(dir)) mkdir(dir, { parents: true });
+  const p = `${dir}/${freeName(dir, name)}`;
+  const parent = walk(dir);
+  parent.children[basename(p)] = text != null
+    ? { type: 'file', content: text, mtime: now(), mode: '-rw-r--r--', owner: userName() }
+    : { type: 'file', content: '', binary: true, real, size: size || 0, mtime: now(), mode: '-rw-r--r--', owner: userName() };
+  parent.mtime = now();
+  changed();
+  return p;
 }
 
 export function mkdir(path, { cwd, parents = false } = {}) {

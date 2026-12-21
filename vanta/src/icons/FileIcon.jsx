@@ -136,7 +136,7 @@ export function DriveIcon({ size = 64, className }) {
 // Choose the right picture for a filesystem node.
 const EXT = {
   txt: 'text', md: 'markdown', log: 'log', pdf: 'pdf', png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', svg: 'image',
-  mp3: 'audio', wav: 'audio', ogg: 'audio', flac: 'audio', mp4: 'video', mkv: 'video', webm: 'video', mov: 'video',
+  mp3: 'audio', wav: 'audio', ogg: 'audio', oga: 'audio', opus: 'audio', flac: 'audio', m4a: 'audio', aac: 'audio', mp4: 'video', m4v: 'video', mkv: 'video', webm: 'video', mov: 'video', ogv: 'video', avif: 'image', bmp: 'image', ico: 'image',
   zip: 'archive', gz: 'archive', tar: 'archive', xz: 'archive', '7z': 'archive', deb: 'package', pkg: 'package', dmg: 'package', appimage: 'package',
   js: 'code', jsx: 'code', ts: 'code', py: 'code', rs: 'code', c: 'code', css: 'code', html: 'html', htm: 'html', json: 'json',
   sh: 'script', bash: 'script', ttf: 'font', otf: 'font', woff2: 'font', csv: 'sheet', xlsx: 'sheet', pem: 'key', key: 'key', gpg: 'key', asc: 'key',

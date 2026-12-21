@@ -5,11 +5,12 @@ import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { setTitle } from '../lib/native.js';
 import { B, useB, cur, activeTab, INCOGNITO } from './store.js';
 import { parse } from './urls.js';
-import { onMenu, onWebEvent, overlay } from './native.js';
+import { onMenu, onWebEvent, onOpenUrl, overlay } from './native.js';
 import { handleKey, run } from './commands.js';
 import { pick } from './actions.js';
 import { Tabs, Toolbar, BookmarksBar, FindBar } from './BrowserChrome.jsx';
 import { BubbleLayer, DialogLayer, ToastLayer } from './Bubbles.jsx';
+import { Updater } from './Updater.jsx';
 import { MenuLayer } from './Menu.jsx';
 import { PageHost, webContextMenu } from './PageHost.jsx';
 
@@ -35,6 +36,8 @@ export function Browser() {
   useEffect(() => onMenu(id => { if (!run(id)) pick({ id }); }), []);
   useEffect(() => onWebEvent((tid, ev) => (ev.kind === 'ctx' ? webContextMenu(tid, ev.title) : B.web(tid, ev))), []);
   useEffect(() => { overlay.prepare(); }, []);
+  // Links opened from Files, Terminal and the other app windows arrive here.
+  useEffect(() => onOpenUrl(u => B.newTab(u, { focusOmni: false })), []);
   useEffect(() => { setTitle(`${(title || 'New Tab').replace(/ - VANTA$/, '')} - VANTA${INCOGNITO ? ' (Incognito)' : ''}`); }, [title]);
   useEffect(() => { document.documentElement.dataset.mode = theme; }, [theme]);
 
@@ -61,6 +64,7 @@ export function Browser() {
       <BubbleLayer />
       <MenuLayer menu={menu} onClose={closeMenu} />
       <DialogLayer />
+      <Updater />
       <ToastLayer />
     </div>
     </MotionConfig>

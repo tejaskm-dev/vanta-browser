@@ -15,6 +15,8 @@ import { pick } from './actions.js';
 const Files = lazy(() => import('../apps/files/Files.jsx').then(m => ({ default: m.Files })));
 const Editor = lazy(() => import('../apps/editor/Editor.jsx').then(m => ({ default: m.Editor })));
 const Viewer = lazy(() => import('../apps/editor/Editor.jsx').then(m => ({ default: m.Viewer })));
+const Player = lazy(() => import('../apps/viewers/Player.jsx').then(m => ({ default: m.Player })));
+const Papers = lazy(() => import('../apps/viewers/Papers.jsx').then(m => ({ default: m.Papers })));
 const Terminal = lazy(() => import('../apps/terminal/Terminal.jsx').then(m => ({ default: m.Terminal })));
 const Settings = lazy(() => import('../pages/browser/Settings.jsx').then(m => ({ default: m.Settings })));
 const History = lazy(() => import('../pages/browser/Lists.jsx').then(m => ({ default: m.History })));
@@ -24,13 +26,15 @@ const Misc = lazy(() => import('../pages/browser/Misc.jsx'));
 
 const MISC = ['newtab', 'extensions', 'flags', 'version', 'about', 'task-manager', 'help', 'welcome'];
 
-function Internal({ tab, p, active }) {
+export function Internal({ tab, p, active }) {
   const props = { tab, url: p.url, path: p.path, query: p.query, active };
   switch (p.page) {
     case 'files': return <Files {...props} />;
     case 'editor': return <Editor key={p.url} {...props} />;
     case 'viewer': return <Viewer {...props} />;
     case 'terminal': return <Terminal {...props} />;
+    case 'player': return <Player key={p.url} {...props} />;
+    case 'papers': return <Papers key={p.url} {...props} />;
     case 'settings': return <Settings {...props} />;
     case 'history': return <History {...props} />;
     case 'downloads': return <Downloads {...props} />;

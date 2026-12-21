@@ -1,0 +1,224 @@
+# Builds VANTA for every system, signs the update files, checks that the Linux
+# builds start on Ubuntu 22.04 and 24.04, then publishes the release. Installed
+# copies find it through latest.json and offer "Update now".
+#
+# Start it by pushing a tag that matches the version in tauri.conf.json:
+#   git tag v0.2.0 && git push origin v0.2.0
+# or from the Actions tab (Run workflow), which uses that version.
+#
+# Needs two repository secrets: TAURI_SIGNING_PRIVATE_KEY (the updater key file's
+# contents) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty if it has none).
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        run: echo "tag=v$(jq -r .version vanta/src-tauri/tauri.conf.json)" >> "$GITHUB_OUTPUT"
+      - name: Check the tag matches the version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [ "$GITHUB_REF_NAME" != "${{ steps.v.outputs.tag }}" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version ${{ steps.v.outputs.tag }} in vanta/src-tauri/tauri.conf.json"
+            exit 1
+          fi
+      - name: Check the signing key is set
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Add the TAURI_SIGNING_PRIVATE_KEY secret (Settings → Secrets and variables → Actions). Without it, installed copies can't verify updates."
+            exit 1
+          fi
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS Apple Silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin --bundles app,dmg
+          - name: macOS Intel
+            os: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin --bundles app,dmg
+          - name: Windows
+            os: windows-latest
+            target: ''
+            args: --bundles nsis
+          - name: Ubuntu
+            os: ubuntu-22.04
+            target: ''
+            args: --bundles appimage,deb,rpm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+
+      # Built on 22.04 so the packages also run on older Ubuntu releases.
+      - name: Linux build packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+
+      - uses: pnpm/action-setup@v5
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: vanta/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './vanta/src-tauri -> target'
+
+      - name: Install
+        working-directory: vanta
+        run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: vanta
+          tagName: v__VERSION__
+          releaseName: VANTA v__VERSION__
+          releaseBody: |
+            Download the file for your system. Installed copies update themselves: VANTA shows **Update now** or **Remind me later**.
+
+            | System | File |
+            |---|---|
+            | macOS (Apple Silicon) | `VANTA_*_aarch64.dmg` |
+            | macOS (Intel) | `VANTA_*_x64.dmg` |
+            | Windows | `VANTA_*_x64-setup.exe` |
+            | Ubuntu / Linux | `VANTA_*_amd64.AppImage` |
+            | Ubuntu / Debian | `VANTA_*_amd64.deb` |
+            | Fedora | `VANTA-*.x86_64.rpm` |
+
+            The builds aren't signed with an Apple or Microsoft certificate yet. See the README for the first-run steps.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+      - name: Keep the Linux packages for the start-up test
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: |
+            vanta/src-tauri/target/release/bundle/appimage/*.AppImage
+            vanta/src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  # Installs each Linux package the way a player would, starts VANTA on a virtual
+  # screen and checks it is still running after 25 seconds.
+  linux-start:
+    name: Starts on ${{ matrix.os }} (${{ matrix.pkg }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+        pkg: [appimage, deb]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: pkgs
+
+      - name: Virtual screen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth dbus-x11 imagemagick
+
+      - name: Install the .deb
+        if: matrix.pkg == 'deb'
+        run: |
+          deb=$(find pkgs -name '*.deb' | head -n1)
+          sudo apt-get install -y "./$deb"
+          name=$(dpkg-deb -f "$deb" Package)
+          echo "BIN=$(dpkg -L "$name" | grep '^/usr/bin/' | head -n1)" >> "$GITHUB_ENV"
+
+      - name: Prepare the AppImage
+        if: matrix.pkg == 'appimage'
+        run: |
+          app=$(find pkgs -name '*.AppImage' | head -n1)
+          chmod +x "$app"
+          # What the README tells players to install for AppImages.
+          if [ "${{ matrix.os }}" = "ubuntu-22.04" ]; then sudo apt-get install -y libfuse2; else sudo apt-get install -y libfuse2t64; fi
+          echo "BIN=$PWD/$app" >> "$GITHUB_ENV"
+
+      - name: Start VANTA
+        run: |
+          echo "Starting $BIN"
+          Xvfb :99 -screen 0 1440x900x24 > /dev/null 2>&1 &
+          export DISPLAY=:99
+          sleep 2
+          dbus-run-session -- "$BIN" > vanta.log 2>&1 &
+          pid=$!
+          sleep 25
+          import -window root screen.png || true
+          if ! kill -0 "$pid" 2> /dev/null; then
+            echo "::error::VANTA quit within 25 seconds on ${{ matrix.os }} (${{ matrix.pkg }})"
+            cat vanta.log
+            exit 1
+          fi
+          echo "Still running after 25 seconds."
+          tail -n 40 vanta.log || true
+
+      - name: Keep the screenshot and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: start-${{ matrix.os }}-${{ matrix.pkg }}
+          path: |
+            screen.png
+            vanta.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: [meta, build, linux-start]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.meta.outputs.tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

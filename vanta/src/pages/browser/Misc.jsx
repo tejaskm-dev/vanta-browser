@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Spot } from '../../components/Spot.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { VMark } from '../../components/VMark.jsx';
-import { AppIcon } from '../../icons/AppIcon.jsx';
+import { AppIcon, appIconSrc } from '../../icons/AppIcon.jsx';
 import { B, useB, cur, getB, INCOGNITO } from '../../browser/store.js';
 import { resolve, isSearch, hostOf, PAGES, SEARCH, faviconFor } from '../../browser/urls.js';
 import { openMenu, PageIcon } from '../../browser/BrowserChrome.jsx';
@@ -12,6 +12,7 @@ import { isMac } from '../../lib/native.js';
 import { userName, realName } from '../../os/user.js';
 import { VERSION, WallpaperPicker } from './Settings.jsx';
 import { wallpaper } from '../../lib/art.js';
+import { WallMotion } from '../../components/WallMotion.jsx';
 
 const greet = () => {
   const h = new Date().getHours();
@@ -45,6 +46,8 @@ function NewTabPage({ tab }) {
   const list = useMemo(() => tiles(history, bookmarks), [history, bookmarks]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = realName();
   const wall = wallpaper(useB(s => s.settings.wallpaper));
+  const animate = useB(s => s.settings.wallMotion);
+  const moving = useB(s => s.settings.wallMotion && !s.settings.energySaver);
   const [cust, setCust] = useState(false);
   const custRef = useRef(null);
   useEffect(() => { B.setTitle(tab.id, 'New Tab'); }, [tab.id]);
@@ -73,6 +76,7 @@ function NewTabPage({ tab }) {
   }
   return (
     <main className={`ntp ${wall.src ? 'has-wall' : ''}`} style={wall.src ? { '--wall': `url(${wall.src})` } : undefined}>
+      {wall.src && moving && <WallMotion id={wall.id} />}
       <div className="ntp-hero">
         <VMark size={84} paper shadow />
         <h1 className="display ntp-h">{greet()}{name && name !== 'Guest' ? `, ${name}` : ''}.</h1>
@@ -99,7 +103,10 @@ function NewTabPage({ tab }) {
       </ul>
       <div className="ntp-apps">
         {[['files', 'Files', 'vanta://files'], ['terminal', 'Terminal', 'vanta://terminal'], ['editor', 'Text Editor', 'vanta://editor']].map(([app, label, url]) => (
-          <button key={app} type="button" className="ntp-app" onClick={() => B.navigate(tab.id, url, { raw: true })}><AppIcon app={app} size={34} /><span>{label}</span></button>
+          <button key={app} type="button" className="ntp-app" onClick={() => B.navigate(tab.id, url, { raw: true })}>
+            <span className="fx-ic" style={{ '--ic': `url(${appIconSrc(app)})` }}><AppIcon app={app} size={34} /><i /><i /><i /></span>
+            <span className="ntp-app-t">{label}</span>
+          </button>
         ))}
       </div>
       <button type="button" className={`ntp-custom ${cust ? 'on' : ''}`} aria-expanded={cust} onClick={() => setCust(v => !v)}><Icon name="edit" size={15} />Customize VANTA</button>
@@ -108,6 +115,10 @@ function NewTabPage({ tab }) {
           <header><b>Customize VANTA</b><button type="button" className="icon-btn" aria-label="Close" onClick={() => setCust(false)}><Icon name="x" size={16} /></button></header>
           <h4>Background</h4>
           <WallpaperPicker compact />
+          <div className="ntp-cust-row">
+            <span>Animate background</span>
+            <button type="button" role="switch" aria-checked={!!animate} aria-label="Animate background" className={`switch ${animate ? 'on' : ''}`} onClick={() => B.setting('wallMotion', !animate)}><span /></button>
+          </div>
           <button type="button" className="ntp-cust-more" onClick={() => B.navigate(tab.id, 'vanta://settings/appearance', { raw: true })}><Icon name="palette" size={15} />More appearance settings</button>
         </div>
       )}

@@ -8,6 +8,7 @@ import * as fs from '../../os/fs.js';
 import { typeOf } from '../../icons/FileIcon.jsx';
 import { isMac } from '../../lib/native.js';
 import { gsize } from '../files/Files.jsx';
+import { urlOf } from '../../os/media.js';
 
 const mod = e => (isMac ? e.metaKey : e.ctrlKey);
 
@@ -157,7 +158,7 @@ function SaveAs({ initial, onSave, onClose }) {
 
 const srcOf = (node, path) => {
   if (!node) return null;
-  if (node.src) return node.src;
+  if (node.src || node.real) return urlOf(node);
   if (node.content?.startsWith('<svg')) return `data:image/svg+xml;utf8,${encodeURIComponent(node.content)}`;
   if (node.content?.startsWith('data:')) return node.content;
   return null;

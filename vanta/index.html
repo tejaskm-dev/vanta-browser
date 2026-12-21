@@ -8,6 +8,21 @@
 <body>
 <!-- He reads the source too. -->
 <div id="root"></div>
+<script>
+  // If the page dies before VANTA draws anything, say what happened instead of showing black.
+  (function () {
+    function show(msg) {
+      var r = document.getElementById('root');
+      if (!r || r.childElementCount) return;
+      var p = document.createElement('pre');
+      p.style.cssText = 'margin:0;padding:28px;color:#f2f0eb;background:#0b0b0d;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;height:100vh;box-sizing:border-box';
+      p.textContent = 'VANTA could not start this window.\n\n' + msg;
+      r.appendChild(p);
+    }
+    addEventListener('error', function (e) { show((e.message || e.error) + '\n' + (e.filename || '') + ':' + (e.lineno || '')); });
+    addEventListener('unhandledrejection', function (e) { var x = e.reason; show(String(x && (x.stack || x.message) || x)); });
+  })();
+</script>
 <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>

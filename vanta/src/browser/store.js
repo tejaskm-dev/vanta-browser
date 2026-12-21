@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import { resolve, parse, titleFor, NEWTAB } from './urls.js';
 import { importedHistory, defaultBookmarks, seedDownloads, defaultExtensions } from './seed.js';
+import { APP_WINDOW, routeOut, appOf } from '../lib/windows.js';
 
 const q = new URLSearchParams(location.search);
 export const INCOGNITO = q.has('incognito');
@@ -21,7 +22,7 @@ const load = (k, d) => {
 export const DEFAULTS = {
   // Appearance
   theme: 'vanta', mode: 'dark', showHome: false, homePage: NEWTAB, bookmarksBar: true, tabPreviews: true,
-  fontSize: 'medium', pageZoom: 100, sidePanel: 'right', motion: 'full', wallpaper: 'crimson', avatar: 'auto',
+  fontSize: 'medium', pageZoom: 100, sidePanel: 'right', motion: 'full', wallpaper: 'crimson', wallMotion: true, avatar: 'auto',
   // Search, startup, downloads
   searchEngine: 'google', suggestions: true, startup: 'newtab', startupPages: [], downloadsAsk: false,
   downloadsPath: '~/Downloads', downloadBubble: true,
@@ -55,6 +56,11 @@ function mkTab(url = NEWTAB, extra = {}) {
 }
 
 function startTabs(settings) {
+  // An app window (Files, Terminal…) and a window opened for a link show just that page.
+  if (APP_WINDOW || q.has('url')) {
+    const t = mkTab(q.get('url') || `vanta://${APP_WINDOW}`);
+    return { tabs: [t], active: t.id };
+  }
   const saved = load('session', null);
   if (settings.startup === 'continue' && saved?.tabs?.length) {
     const tabs = saved.tabs.map(t => mkTab(t.url, { pinned: t.pinned }));
@@ -89,6 +95,8 @@ const subs = new Set();
 const PERSIST = ['history', 'bookmarks', 'downloads', 'settings', 'extensions'];
 let saveTimer = null;
 function persist() {
+  // App windows read the browser's data but never write it back.
+  if (APP_WINDOW) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
@@ -132,9 +140,27 @@ function remember(s, url, title) {
   return { ...s, history: [{ id: id('h'), url, title: title || titleFor(url), time: now() }, ...s.history].slice(0, 5000) };
 }
 
+// A finished website download also appears in VANTA's own ~/Downloads, so Files
+// lists it and opens it in VANTA's viewers. Small text files are copied in.
+const TEXT_EXT = /\.(txt|md|log|csv|json|js|jsx|ts|py|rs|c|css|html?|sh|xml|ya?ml|toml|ini)$/i;
+async function shelve(url, realPath, size) {
+  const [fs, { convertFileSrc }] = await Promise.all([import('../os/fs.js'), import('@tauri-apps/api/core')]);
+  const name = realPath.split(/[\\/]/).pop();
+  let text = null;
+  if (TEXT_EXT.test(name) && (size ?? 0) < 1048576) {
+    try { text = await (await fetch(convertFileSrc(realPath))).text(); } catch { /* keep it as a real file */ }
+  }
+  try {
+    const at = fs.addDownload(name, realPath, size, text);
+    const shown = fs.pretty(at);
+    set(s => ({ ...s, downloads: s.downloads.map(d => (d.url === url && d.real && !d.shelved ? { ...d, name: fs.basename(at), path: shown, shelved: true } : d)) }));
+  } catch (e) { console.warn('[vanta] download not shelved', e); }
+}
+
 export const B = {
   // Tabs
   newTab(url = NEWTAB, { active = true, after = state.active, focusOmni = url === NEWTAB } = {}) {
+    if (routeOut(url, true)) return null;
     const t = mkTab(url);
     set(s => {
       const i = s.tabs.findIndex(x => x.id === after);
@@ -157,6 +183,10 @@ export const B = {
       const t = s.tabs[i];
       const tabs = s.tabs.filter(x => x.id !== tid);
       const closed = [{ stack: t.stack, index: t.index, at: i }, ...s.closed].slice(0, 25);
+      if (!tabs.length && APP_WINDOW) {
+        import('../lib/native.js').then(m => m.closeWindow());
+        return s;
+      }
       if (!tabs.length) {
         const fresh = mkTab(NEWTAB);
         return { ...s, tabs: [fresh], active: fresh.id, closed };
@@ -216,6 +246,10 @@ export const B = {
   navigate(tid = state.active, input, { raw = false } = {}) {
     const url = raw ? input : resolve(input, state.settings.searchEngine);
     if (!url) return;
+    // An app already open in this tab (a restored Files tab) keeps moving inside it.
+    const here = state.tabs.find(t => t.id === tid);
+    const same = here && appOf(cur(here).url) && appOf(cur(here).url) === appOf(url);
+    if (!same && routeOut(url, false)) return;
     set(s => {
       const next = patchTab(s, tid, t => {
         const stack = [...t.stack.slice(0, t.index + 1), { url, title: titleFor(url) }];
@@ -273,9 +307,11 @@ export const B = {
       return s;
     });
     if (ev.kind === 'newwin' && ev.url) B.newTab(ev.url, { after: tid, focusOmni: false });
-    if (ev.kind === 'download' && ev.url) B.download({ url: ev.url, real: true });
+    if (ev.kind === 'download' && ev.url) B.download({ url: ev.url, real: true, name: ev.title ? ev.title.split(/[\\/]/).pop() : undefined });
     if (ev.kind === 'downloaded' && ev.url) {
-      set(s => ({ ...s, downloads: s.downloads.map(d => (d.url === ev.url && d.state === 'in_progress' ? { ...d, state: ev.ok ? 'complete' : 'failed', received: d.size } : d)) }));
+      const size = ev.size ?? undefined;
+      set(s => ({ ...s, downloads: s.downloads.map(d => (d.url === ev.url && d.state === 'in_progress' ? { ...d, state: ev.ok ? 'complete' : 'failed', size: size ?? d.size, received: size ?? d.size } : d)) }));
+      if (ev.ok && ev.title) shelve(ev.url, ev.title, size);
     }
   },
   setTitle(tid, title) {

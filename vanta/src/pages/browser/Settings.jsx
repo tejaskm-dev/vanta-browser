@@ -1,6 +1,7 @@
 // vanta://settings — laid out the way every major browser lays out settings:
 // a section list on the left, cards of rows on the right, one search box.
 import { useEffect, useMemo, useState } from 'react';
+import { checkForUpdate, offerUpdate } from '../../browser/Updater.jsx';
 import { startOver } from '../../lib/firstrun.js';
 import { Spot } from '../../components/Spot.jsx';
 import { Icon } from '../../components/Icon.jsx';
@@ -128,6 +129,7 @@ const SECTIONS = [
       { kind: 'select', k: 'theme', label: 'Theme', options: [['vanta', 'VANTA (red)'], ['ink', 'Ink'], ['paper', 'Paper']] },
       { kind: 'select', k: 'mode', label: 'Mode', options: [['dark', 'Dark'], ['light', 'Light'], ['device', 'Device']] },
       { kind: 'wallpaper', k: 'wallpaper', label: 'New Tab page background' },
+      { kind: 'toggle', k: 'wallMotion', label: 'Animate background', sub: 'Slight, slow movement on the New Tab page. Pauses while Energy Saver is on.' },
       { kind: 'toggle', k: 'showHome', label: 'Show home button', sub: 'New Tab page' },
       { kind: 'toggle', k: 'bookmarksBar', label: 'Show bookmarks bar' },
       { kind: 'toggle', k: 'tabPreviews', label: 'Show tab preview images', sub: 'Tab hover cards show a preview image' },
@@ -392,14 +394,27 @@ function Engines() {
 }
 
 function About() {
-  const [state, setState] = useState('checking');
-  useEffect(() => { const h = setTimeout(() => setState('done'), 1400); return () => clearTimeout(h); }, []);
+  const [state, setState] = useState({ phase: 'checking' });
+  const [version, setVersion] = useState(VERSION);
+  useEffect(() => {
+    let dead = false;
+    import('@tauri-apps/api/app').then(a => a.getVersion()).then(v => { if (!dead) setVersion(v); }).catch(() => {});
+    const started = Date.now();
+    checkForUpdate().then(r => {
+      // Let "Checking" read for a moment even when the answer is instant.
+      setTimeout(() => { if (!dead) setState(r.update ? { phase: 'found', update: r.update } : r.error ? { phase: 'error' } : { phase: 'done' }); }, Math.max(0, 900 - (Date.now() - started)));
+    });
+    return () => { dead = true; };
+  }, []);
   return (
     <div className="card about">
-      <div className="about-top"><VMark size={56} /><div><b>VANTA</b><small>Version {VERSION} (Official Build) (64-bit)</small></div></div>
+      <div className="about-top"><VMark size={56} /><div><b>VANTA</b><small>Version {version} (Official Build) (64-bit)</small></div></div>
       <div className="row">
-        {state === 'checking' ? <><span className="throbber" /><div className="row-t"><span>Checking for updates</span></div></>
-          : <><Icon name="check" size={18} /><div className="row-t"><span>VANTA is up to date</span><small>Updates are managed by your organization</small></div></>}
+        {state.phase === 'checking' && <><span className="throbber" /><div className="row-t"><span>Checking for updates</span></div></>}
+        {state.phase === 'done' && <><Icon name="check" size={18} /><div className="row-t"><span>VANTA is up to date</span><small>Updates are managed by your organization</small></div></>}
+        {state.phase === 'error' && <><Icon name="info" size={18} /><div className="row-t"><span>Couldn’t check for updates</span><small>Check your connection, then open this page again.</small></div></>}
+        {state.phase === 'found' && <><Icon name="download" size={18} /><div className="row-t"><span>VANTA {state.update.version} is available</span><small>You have {state.update.currentVersion}</small></div>
+          <button type="button" className="btn-p" onClick={() => offerUpdate(state.update)}>Update now</button></>}
       </div>
       <Link label="Get help with VANTA" to="vanta://help" external />
       <Link label="Report an issue" onClick={() => B.dialog('report')} external />

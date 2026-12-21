@@ -15,6 +15,7 @@ import './styles/files.css';
 import './styles/terminal.css';
 import './styles/devtools.css';
 import './styles/skins.css';
+import './styles/wallmotion.css';
 import './styles/motion.css';
 
 // The overlay page (see browser/Overlay.jsx) is this same app, drawing only menus.

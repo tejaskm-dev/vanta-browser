@@ -12,6 +12,8 @@ import { B, useB, cur, activeTab, getB, INCOGNITO } from './store.js';
 import { parse, display, hostOf } from './urls.js';
 import { PageIcon } from './BrowserChrome.jsx';
 import { homeDir } from '../os/user.js';
+import { installUpdate, RELEASES } from './Updater.jsx';
+import { appFor } from '../os/open.js';
 
 export const size = n => {
   if (n < 1024) return `${n} B`;
@@ -26,9 +28,8 @@ export const showInFolder = d => {
 };
 export const openDownload = d => {
   const p = d.path.startsWith('~') ? homeDir() + d.path.slice(1) : d.path;
-  const type = typeOf(d.name);
-  if (type === 'image') return B.newTab(`vanta://viewer${p}`, { focusOmni: false });
-  if (['text', 'markdown', 'log', 'code', 'html', 'json', 'script'].includes(type)) return B.newTab(`vanta://editor${p}`, { focusOmni: false });
+  const app = appFor(p);
+  if (app) return B.newTab(`vanta://${app}${p}`, { focusOmni: false });
   return showInFolder(d);
 };
 
@@ -391,7 +392,43 @@ export function DialogLayer() {
   const C = d && DIALOGS[d.kind];
   return <AnimatePresence>{C && <C key={d.kind} data={d.data} />}</AnimatePresence>;
 }
-const DIALOGS = { 'clear-data': ClearData, 'name-window': NameWindow, report: Report, confirm: Confirm };
+// A new version: Update now or Remind me later. While it installs it can't be dismissed.
+function UpdateDialog({ data }) {
+  const { update } = data;
+  const [st, setSt] = useState({ phase: 'ask' });
+  const working = st.phase === 'download' || st.phase === 'install' || st.phase === 'restart';
+  const close = () => { if (!working) B.dialog(null); };
+  const go = () => {
+    setSt({ phase: 'download', got: 0, total: 0 });
+    installUpdate(update, p => setSt(p)).catch(err => setSt({ phase: 'error', msg: String(err?.message || err) }));
+  };
+  const pct = st.total ? Math.min(100, Math.round((st.got / st.total) * 100)) : null;
+  const notes = (update.body || '').trim().split('\n').filter(Boolean).slice(0, 6);
+  return (
+    <Modal title={st.phase === 'error' ? 'Update didn’t install' : `VANTA ${update.version} is ready`} onClose={close}>
+      {st.phase === 'ask' && <>
+        <p className="modal-p">You have version {update.currentVersion}. Updating takes a moment, then VANTA restarts with your tabs.</p>
+        {notes.length > 0 && <ul className="upd-notes">{notes.map((n, i) => <li key={i}>{n.replace(/^[-*]\s*/, '')}</li>)}</ul>}
+      </>}
+      {working && <>
+        <p className="modal-p">{st.phase === 'download' ? (pct == null ? 'Downloading…' : `Downloading… ${pct}%`) : st.phase === 'install' ? 'Installing…' : 'Restarting VANTA…'}</p>
+        <div className="upd-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined}>
+          <span style={{ width: st.phase === 'download' ? `${pct ?? 8}%` : '100%' }} className={pct == null && st.phase === 'download' ? 'indet' : ''} />
+        </div>
+      </>}
+      {st.phase === 'error' && <p className="modal-p">{st.msg}. You can try again, or download it yourself from GitHub.</p>}
+      <div className="modal-actions">
+        {st.phase === 'ask' && <><button type="button" className="btn" onClick={close}>Remind me later</button><Slab arrow={false} onClick={go}>Update now</Slab></>}
+        {st.phase === 'error' && <>
+          <button type="button" className="btn" onClick={() => { B.dialog(null); B.newTab(RELEASES); }}>Open download page</button>
+          <Slab arrow={false} onClick={go}>Try again</Slab>
+        </>}
+      </div>
+    </Modal>
+  );
+}
+
+const DIALOGS = { 'clear-data': ClearData, 'name-window': NameWindow, report: Report, confirm: Confirm, update: UpdateDialog };
 
 export function ToastLayer() {
   const t = useB(s => s.toast);

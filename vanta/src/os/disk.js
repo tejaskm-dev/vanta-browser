@@ -13,6 +13,17 @@ const WALLPAPER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 108
 
 const CARD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><rect width="1200" height="800" fill="#e8e3d8"/><rect x="140" y="110" width="920" height="580" fill="#0b0b0d"/><rect x="164" y="134" width="872" height="532" fill="none" stroke="#f2f0eb" stroke-width="4"/><polygon points="530,250 575,250 600,330 625,250 670,250 600,430" fill="#c8102e"/><text x="600" y="520" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="54" fill="#f2f0eb">Admit one</text><rect x="420" y="556" width="360" height="4" fill="#c8102e"/><circle cx="980" cy="640" r="58" fill="#8e0a20"/><circle cx="980" cy="640" r="40" fill="none" stroke="#5e0615" stroke-width="6"/></svg>`;
 
+// Files that came after the first disks were made. fs.js adds them to older
+// disks once (see upgrade there); bump DISK_REV when adding more.
+export const DISK_REV = 2;
+const pad = n => String(n).padStart(2, '0');
+const ymd = ms => { const d = new Date(ms); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; };
+export const recording = () => `VID_${ymd(t(1, 3, 13))}_031300.mp4`;
+export const MEDIA = user => ({
+  [`/home/${user}/Documents/BOO-26-certificate.pdf`]: { size: 11494, src: 'boo26-certificate.pdf' },
+  [`/home/${user}/Videos/${recording()}`]: { size: 1373376, src: 'seal.mp4|seal.webm', poster: 'seal-poster.jpg', mtime: t(1, 3, 13) },
+});
+
 export function buildDisk(user) {
   const home = (children) => dir(children, t(0, 3, 13), { owner: user });
   const mine = (content, mtime, extra = {}) => file(content, mtime, { owner: user, ...extra });
@@ -42,7 +53,7 @@ export function buildDisk(user) {
         Desktop: dir({}, t(2), { owner: user }),
         Documents: dir({
           'notes.txt': mine('Unit 3 — operating systems\n\n- processes, threads, scheduling\n- deadlock: mutual exclusion, hold and wait, no preemption, circular wait\n- read chapter 6 before thursday\n\nBOO 26 — we did it. The certificates are in this folder somewhere.\n\nI didn\'t write the line below this.\n\nYou kept the lights on. Someone noticed.\n', t(1, 3, 13)),
-          'BOO-26-certificate.pdf': mine('', t(40), { size: 284120, binary: true }),
+          'BOO-26-certificate.pdf': mine('', t(40), { size: 11494, binary: true, src: 'boo26-certificate.pdf' }),
           'timetable.csv': mine('day,09:00,10:00,11:15,13:30\nMon,OS,DBMS,Maths,Lab\nTue,Networks,OS,Free,Lab\nWed,DBMS,Maths,OS,Library\nThu,OS,Networks,Maths,Lab\nFri,Free,Free,Free,Free\n', t(20)),
           Projects: dir({
             'todo.md': mine('# todo\n\n- [x] finish BOO 26\n- [ ] sleep\n- [ ] find out who sent the envelope\n', t(1)),
@@ -60,7 +71,9 @@ export function buildDisk(user) {
         }, t(1, 3, 15), { owner: user }),
         Public: dir({}, t(30), { owner: user }),
         Templates: dir({ 'Empty Document': mine('', t(30)) }, t(30), { owner: user }),
-        Videos: dir({}, t(30), { owner: user }),
+        Videos: dir({
+          [recording()]: mine('', t(1, 3, 13), { size: 1373376, binary: true, src: 'seal.mp4|seal.webm', poster: 'seal-poster.jpg' }),
+        }, t(1, 3, 13), { owner: user }),
         '.bashrc': mine("# ~/.bashrc\ncase $- in *i*) ;; *) return;; esac\nHISTSIZE=1000\nalias ll='ls -alF'\nalias la='ls -A'\nalias l='ls -CF'\nexport PS1='\\u@\\h:\\w\\$ '\n", t(30)),
         '.profile': mine('# ~/.profile\nif [ -n "$BASH_VERSION" ]; then . "$HOME/.bashrc"; fi\nPATH="$HOME/.local/bin:$PATH"\n', t(30)),
         '.bash_history': mine(bash, t(1, 3, 13)),

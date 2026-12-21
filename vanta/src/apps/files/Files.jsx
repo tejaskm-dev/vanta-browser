@@ -93,7 +93,7 @@ function PathBar({ path, view, onGo, onEdit }) {
         <span key={c.p} className="f-crumb-wrap">
           {i > 0 && <span className="f-slash">/</span>}
           <button type="button" className={`f-crumb ${i === crumbs.length - 1 ? 'cur' : ''}`} onClick={() => onGo(c.p)}
-            onContextMenu={e => { e.preventDefault(); openMenu([{ id: 'tab', label: 'Open in New Tab' }, { id: 'props', label: 'Properties' }], { x: e.clientX, y: e.clientY }, it => (it.id === 'tab' ? B.newTab(`vanta://files${c.p}`, { focusOmni: false }) : null)); }}
+            onContextMenu={e => { e.preventDefault(); openMenu([{ id: 'tab', label: 'Open in New Window' }, { id: 'props', label: 'Properties' }], { x: e.clientX, y: e.clientY }, it => (it.id === 'tab' ? B.newTab(`vanta://files${c.p}`, { focusOmni: false }) : null)); }}
             data-drop={c.p}>
             {c.icon && <Icon name={c.icon} size={15} />}{c.label}
           </button>
@@ -289,7 +289,7 @@ export function Files({ tab, url, query, path: rawPath, active }) {
       { id: 'restore', label: 'Restore From Trash' }, { id: 'forever', label: 'Delete From Trash…' },
     ] : [
       { id: 'open', label: dirItem ? 'Open' : 'Open', disabled: !one },
-      dirItem ? { id: 'opentab', label: 'Open in New Tab' } : { id: 'openwith', label: 'Open With…', submenu: [{ id: 'with:editor', label: 'Text Editor' }, { id: 'with:viewer', label: 'Image Viewer' }] },
+      dirItem ? { id: 'opentab', label: 'Open in New Window' } : { id: 'openwith', label: 'Open With…', submenu: [{ id: 'with:editor', label: 'Text Editor' }, { id: 'with:viewer', label: 'Image Viewer' }, { id: 'with:player', label: 'Videos' }, { id: 'with:papers', label: 'Document Viewer' }] },
       { sep: true },
       { id: 'cut', label: 'Cut', shortcut: isMac ? '⌘X' : 'Ctrl+X' }, { id: 'copy', label: 'Copy', shortcut: isMac ? '⌘C' : 'Ctrl+C' },
       { id: 'moveto', label: 'Move to…' }, { id: 'copyto', label: 'Copy to…' },
@@ -461,12 +461,11 @@ export function Files({ tab, url, query, path: rawPath, active }) {
       <aside className="f-side">
         <header className="f-side-h">
           <button type="button" className="f-btn flat" aria-label="Main menu" onClick={e => openMenu([
-            { id: 'newwin', label: 'New Window' }, { id: 'newtab', label: 'New Tab' }, { sep: true },
+            { id: 'newwin', label: 'New Window' }, { sep: true },
             { id: 'hidden', label: 'Show Hidden Files', checked: hidden }, { sep: true },
             { id: 'keys', label: 'Keyboard Shortcuts' }, { id: 'help', label: 'Help' }, { id: 'about', label: 'About Files' },
           ], { x: e.currentTarget.getBoundingClientRect().left, y: e.currentTarget.getBoundingClientRect().bottom + 6 }, it => {
-            if (it.id === 'newwin') B.newWindow();
-            if (it.id === 'newtab') B.newTab('vanta://files', { focusOmni: false });
+            if (it.id === 'newwin') B.newTab(`vanta://files${path || ''}`, { focusOmni: false });
             if (it.id === 'hidden') setHidden(h => !h);
             if (it.id === 'keys') setDialog({ kind: 'keys' });
             if (it.id === 'about') setDialog({ kind: 'about' });
@@ -482,7 +481,7 @@ export function Files({ tab, url, query, path: rawPath, active }) {
             return (
               <button key={p.id} type="button" className={`f-place ${on ? 'on' : ''} ${dropOn === target ? 'drop' : ''}`}
                 onClick={() => (p.view ? goView(p.view) : go(target))} {...(target ? dropProps(target) : {})}
-                onContextMenu={e => { e.preventDefault(); if (target) openMenu([{ id: 't', label: 'Open in New Tab' }], { x: e.clientX, y: e.clientY }, () => B.newTab(`vanta://files${target}`, { focusOmni: false })); }}>
+                onContextMenu={e => { e.preventDefault(); if (target) openMenu([{ id: 't', label: 'Open in New Window' }], { x: e.clientX, y: e.clientY }, () => B.newTab(`vanta://files${target}`, { focusOmni: false })); }}>
                 {p.icon ? <Icon name={p.icon} size={16} /> : <Folder size={18} emblem={p.emblem} />}
                 <span>{p.label}</span>
               </button>

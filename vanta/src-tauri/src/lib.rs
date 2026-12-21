@@ -9,6 +9,10 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Url, Webview, WebviewBuilder,
     WebviewUrl, WebviewWindowBuilder, Window,
 };
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 #[derive(Clone, Serialize)]
 struct WebEvent {
@@ -17,10 +21,65 @@ struct WebEvent {
     url: Option<String>,
     title: Option<String>,
     ok: Option<bool>,
+    size: Option<u64>,
 }
 
 fn send<R: Runtime>(app: &AppHandle<R>, label: &str, kind: &'static str, url: Option<String>, title: Option<String>, ok: Option<bool>) {
-    let _ = app.emit("web", WebEvent { label: label.into(), kind, url, title, ok });
+    let _ = app.emit("web", WebEvent { label: label.into(), kind, url, title, ok, size: None });
+}
+
+// Google and many other sites serve their old, basic pages to a browser they
+// don't recognise. On macOS the website view leaves out the "Version/… Safari/…"
+// part every Safari sends, so VANTA adds it back with the installed Safari's
+// version. Linux (WebKitGTK) and Windows (WebView2) already identify properly,
+// and WebKitGTK's per-site fixes only apply to its own identity, so those keep it.
+fn user_agent() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        static UA: OnceLock<String> = OnceLock::new();
+        let ua = UA.get_or_init(|| {
+            let v = std::fs::read_to_string("/Applications/Safari.app/Contents/Info.plist")
+                .ok()
+                .and_then(|s| {
+                    let at = s.find("<key>CFBundleShortVersionString</key>")?;
+                    let rest = &s[at..];
+                    let a = rest.find("<string>")? + 8;
+                    let b = rest[a..].find("</string>")? + a;
+                    Some(rest[a..b].trim().to_string())
+                })
+                .filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_digit() || c == '.'))
+                .unwrap_or_else(|| "18.0".into());
+            format!("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/{v} Safari/605.1.15")
+        });
+        Some(ua.clone())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        None
+    }
+}
+
+// Website downloads go to the real Downloads folder, under a name that doesn't
+// overwrite anything there. VANTA's Files then shows them in ~/Downloads and
+// opens them in its own viewers (read through the asset protocol).
+fn downloads() -> &'static Mutex<HashMap<String, PathBuf>> {
+    static D: OnceLock<Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
+    D.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn free_path(dir: &std::path::Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    (1..1000)
+        .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+        .find(|p| !p.exists())
+        .unwrap_or(first)
 }
 
 fn view<R: Runtime>(app: &AppHandle<R>, label: &str) -> Result<Webview<R>, String> {
@@ -84,7 +143,13 @@ async fn web_open(app: AppHandle, window: Window, label: String, url: String, x:
     let target = Url::parse(&url).map_err(|e| e.to_string())?;
     let (a, b, c, d, e) = (app.clone(), app.clone(), app.clone(), app.clone(), app.clone());
     let (l1, l2, l3) = (label.clone(), label.clone(), label.clone());
-    let builder = WebviewBuilder::new(&label, WebviewUrl::External(target))
+    let builder = WebviewBuilder::new(&label, WebviewUrl::External(target));
+    let builder = match user_agent() {
+        Some(ua) => builder.user_agent(&ua),
+        None => builder,
+    };
+    let dl_dir = app.path().download_dir().ok();
+    let builder = builder
         .incognito(incognito)
         .initialization_script(PAGE_SCRIPT)
         .on_page_load(move |wv, p| {
@@ -108,8 +173,34 @@ async fn web_open(app: AppHandle, window: Window, label: String, url: String, x:
         })
         .on_download(move |_, ev| {
             match ev {
-                DownloadEvent::Requested { url, .. } => send(&e, &l3, "download", Some(url.to_string()), None, None),
-                DownloadEvent::Finished { url, success, .. } => send(&e, &l3, "downloaded", Some(url.to_string()), None, Some(success)),
+                DownloadEvent::Requested { url, destination } => {
+                    let name = destination
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .filter(|n| !n.is_empty())
+                        .unwrap_or_else(|| "download".into());
+                    if let Some(dir) = &dl_dir {
+                        *destination = free_path(dir, &name);
+                    }
+                    let at = destination.to_string_lossy().to_string();
+                    if let Ok(mut m) = downloads().lock() {
+                        m.insert(url.to_string(), destination.clone());
+                    }
+                    send(&e, &l3, "download", Some(url.to_string()), Some(at), None);
+                }
+                DownloadEvent::Finished { url, path, success } => {
+                    let key = url.to_string();
+                    let at = path.or_else(|| downloads().lock().ok().and_then(|mut m| m.remove(&key)));
+                    let size = at.as_ref().and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len());
+                    let _ = e.emit("web", WebEvent {
+                        label: l3.clone(),
+                        kind: "downloaded",
+                        url: Some(key),
+                        title: at.map(|p| p.to_string_lossy().to_string()),
+                        ok: Some(success),
+                        size,
+                    });
+                }
                 _ => {}
             }
             true
@@ -230,11 +321,18 @@ fn overlay_hide(app: AppHandle, window: Window) -> Result<(), String> {
     Ok(())
 }
 
+static WIN_N: AtomicUsize = AtomicUsize::new(0);
+
+// A browser window. `query` (already encoded) can carry url=… for its first tab.
 #[tauri::command]
-async fn new_window(app: AppHandle, incognito: bool) -> Result<(), String> {
-    let n = app.webview_windows().len();
+async fn new_window(app: AppHandle, incognito: bool, query: Option<String>) -> Result<(), String> {
+    let n = WIN_N.fetch_add(1, Ordering::Relaxed);
     let label = format!("w-{n}-{}", if incognito { "i" } else { "n" });
-    let page = if incognito { "index.html?stage=browser&incognito" } else { "index.html?stage=browser" };
+    let mut page = String::from(if incognito { "index.html?stage=browser&incognito" } else { "index.html?stage=browser" });
+    if let Some(q) = query.filter(|q| !q.is_empty() && !q.contains('#')) {
+        page.push('&');
+        page.push_str(&q);
+    }
     let b = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(page.into()))
         .title(if incognito { "VANTA (Incognito)" } else { "VANTA" })
         .inner_size(1360.0, 860.0)
@@ -250,6 +348,77 @@ async fn new_window(app: AppHandle, incognito: bool) -> Result<(), String> {
     let b = b.decorations(false);
     b.build().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+// Files, Terminal, Text Editor and the viewers each open in a window of their
+// own, as apps do on a desktop. `query` is already encoded: app=…&url=vanta://…
+#[tauri::command]
+async fn open_app(app: AppHandle, window: Window, kind: String, query: String, title: String) -> Result<(), String> {
+    if query.contains('#') {
+        return Err("bad query".into());
+    }
+    let n = WIN_N.fetch_add(1, Ordering::Relaxed);
+    let label = format!("app-{n}");
+    let (w, h, mw, mh) = match kind.as_str() {
+        "terminal" => (820.0, 520.0, 420.0, 260.0),
+        "files" => (1040.0, 660.0, 560.0, 380.0),
+        "editor" => (920.0, 680.0, 420.0, 300.0),
+        "player" => (960.0, 600.0, 400.0, 260.0),
+        "papers" => (880.0, 860.0, 420.0, 320.0),
+        _ => (960.0, 680.0, 400.0, 300.0),
+    };
+    let page = format!("index.html?stage=app&{query}");
+    let mut b = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(page.into()))
+        .title(&title)
+        .inner_size(w, h)
+        .min_inner_size(mw, mh)
+        .background_color(tauri::window::Color(30, 30, 33, 255))
+        .disable_drag_drop_handler();
+    // Cascade from the window it was opened from, the way desktops do.
+    if let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) {
+        let step = 32.0 * ((n % 6) as f64 + 1.0);
+        let p = pos.to_logical::<f64>(scale);
+        b = b.position(p.x + step, p.y + step);
+    } else {
+        b = b.center();
+    }
+    #[cfg(target_os = "macos")]
+    let b = b
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(LogicalPosition::new(17.0, 28.0));
+    #[cfg(not(target_os = "macos"))]
+    let b = b.decorations(false);
+    let win = b.build().map_err(|e| e.to_string())?;
+    let _ = win.set_focus();
+    Ok(())
+}
+
+// Links opened from an app window go to a browser window: the main one if it's
+// open, otherwise a new one.
+#[tauri::command]
+async fn open_in_browser(app: AppHandle, url: String) -> Result<(), String> {
+    // windows(), not webview_windows(): a browser window showing a website holds
+    // several webviews and no longer counts as a single-webview window.
+    let target = app
+        .windows()
+        .into_iter()
+        .filter(|(l, _)| l == "main" || (l.starts_with("w-") && l.ends_with("-n")))
+        .min_by_key(|(l, _)| if l == "main" { 0 } else { 1 });
+    if let Some((label, w)) = target {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        app.emit_to(label.as_str(), "open-url", url).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let q: String = url
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    new_window(app, false, Some(format!("url={q}"))).await
 }
 
 // The macOS menu bar, laid out the way browsers lay theirs out. Every item
@@ -349,14 +518,16 @@ fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
         .item(&item("pin-tab", "Pin Tab", None)?)
         .item(&item("mute-tab", "Mute Site", None)?)
         .build()?;
-    let window = SubmenuBuilder::new(app, "Window")
+    // This id makes macOS treat it as the app's Window menu, which lists every
+    // open window (browser windows and app windows) like any Mac app does.
+    let window = SubmenuBuilder::with_id(app, tauri::menu::WINDOW_SUBMENU_ID, "Window")
         .minimize()
         .maximize()
         .separator()
         .item(&item("downloads", "Downloads", Some("CmdOrCtrl+Alt+L"))?)
         .item(&item("task-manager", "Task Manager", None)?)
         .build()?;
-    let help = SubmenuBuilder::new(app, "Help")
+    let help = SubmenuBuilder::with_id(app, tauri::menu::HELP_SUBMENU_ID, "Help")
         .item(&item("help", "VANTA Help", None)?)
         .item(&item("about", "About VANTA", None)?)
         .build()?;
@@ -367,8 +538,19 @@ fn menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Linux: WebKitGTK's DMA-BUF renderer draws a blank window on NVIDIA's own
+    // driver. Turn it off there, unless the user has already chosen.
+    #[cfg(target_os = "linux")]
+    if std::path::Path::new("/proc/driver/nvidia").exists() && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            // Updates: checked from the page (src/browser/Updater.jsx) against the
+            // latest GitHub release, verified with the public key in tauri.conf.json.
+            #[cfg(desktop)]
+            app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             #[cfg(target_os = "macos")]
             {
                 let m = menu(app.handle())?;
@@ -376,7 +558,7 @@ pub fn run() {
                 app.on_menu_event(|app, ev| {
                     let id = ev.id().0.clone();
                     let target = app
-                        .webview_windows()
+                        .windows()
                         .into_iter()
                         .find(|(_, w)| w.is_focused().unwrap_or(false))
                         .map(|(l, _)| l)
@@ -398,7 +580,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             web_open, web_navigate, web_bounds, web_visible, web_focus, web_close, web_eval, web_reload, web_zoom,
-            web_print, web_inspect, new_window, overlay_prepare, overlay_show, overlay_hide, clip_write, clip_read
+            web_print, web_inspect, new_window, open_app, open_in_browser, overlay_prepare, overlay_show, overlay_hide,
+            clip_write, clip_read
         ])
         .run(tauri::generate_context!())
         .expect("error while running VANTA");

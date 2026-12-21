@@ -1,6 +1,13 @@
-# Builds VANTA for every system, signs the update files, checks that the Linux
-# builds start on Ubuntu 22.04 and 24.04, then publishes the release. Installed
-# copies find it through latest.json and offer "Update now".
+# Builds VANTA for every major system and processor, signs the update files,
+# checks that the installers work, then publishes the release. Installed copies
+# find it through latest.json and offer "Update now".
+#
+#   macOS    Apple Silicon (arm64), Intel (x64)                       .dmg
+#   Windows  64-bit (x64), ARM (arm64), 32-bit (x86)                  one-click setup.exe
+#   Linux    Intel/AMD (x86_64), ARM (aarch64)                        .deb, .rpm, .AppImage
+#
+# Before publishing it installs the Linux packages on Ubuntu 22.04 and 24.04
+# (Intel and ARM) and the Windows setup, and checks VANTA starts.
 #
 # Start it by pushing a tag that matches the version in tauri.conf.json:
 #   git tag v0.2.0 && git push origin v0.2.0
@@ -8,8 +15,14 @@
 # only publishes when "publish" is ticked; otherwise the release stays a draft,
 # which only people with write access to the repository can see.
 #
-# Needs two repository secrets: TAURI_SIGNING_PRIVATE_KEY (the updater key file's
-# contents) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty if it has none).
+# Secrets:
+#   TAURI_SIGNING_PRIVATE_KEY           required: the updater key file's contents
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  only if that key has a password
+#   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#   APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID
+#                                       optional: with an Apple Developer ID,
+#                                       the Mac builds are signed and notarized
+#                                       and open without any warning
 
 name: Release
 
@@ -71,26 +84,81 @@ jobs:
             os: macos-latest
             target: x86_64-apple-darwin
             args: --target x86_64-apple-darwin --bundles app,dmg
-          - name: Windows
+          - name: Windows x64
             os: windows-latest
             target: ''
             args: --bundles nsis
-          - name: Ubuntu
+            keep: windows-x64
+            keep_path: vanta/src-tauri/target/release/bundle/nsis/*-setup.exe
+          - name: Windows ARM
+            os: windows-latest
+            target: aarch64-pc-windows-msvc
+            args: --target aarch64-pc-windows-msvc --bundles nsis
+          - name: Windows 32-bit
+            os: windows-latest
+            target: i686-pc-windows-msvc
+            args: --target i686-pc-windows-msvc --bundles nsis
+          # Linux builds run on Ubuntu 22.04 so the packages also work on
+          # older releases; each processor builds natively.
+          - name: Linux x86_64
             os: ubuntu-22.04
             target: ''
             args: --bundles appimage,deb,rpm
+            keep: linux-x86_64
+            keep_path: |
+              vanta/src-tauri/target/release/bundle/appimage/*.AppImage
+              vanta/src-tauri/target/release/bundle/deb/*.deb
+          - name: Linux ARM
+            os: ubuntu-22.04-arm
+            target: ''
+            args: --bundles appimage,deb,rpm
+            keep: linux-aarch64
+            keep_path: |
+              vanta/src-tauri/target/release/bundle/appimage/*.AppImage
+              vanta/src-tauri/target/release/bundle/deb/*.deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
 
-      # Built on 22.04 so the packages also run on older Ubuntu releases.
+      # Runtime GStreamer plugins only: the AppImage bundles them for video.
+      # (The -dev packages conflict with the runner's libunwind and aren't needed.)
       - name: Linux build packages
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils file \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+
+      - name: Apple signing, if set up
+        if: runner.os == 'macOS'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Only passed on when set: an empty value would make the build try to
+          # sign with nothing. Without them the app is signed ad hoc.
+          if [ -n "$APPLE_CERTIFICATE" ] && [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            {
+              echo "APPLE_CERTIFICATE=$APPLE_CERTIFICATE"
+              echo "APPLE_CERTIFICATE_PASSWORD=$APPLE_CERTIFICATE_PASSWORD"
+              echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the Developer ID certificate."
+            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              {
+                echo "APPLE_ID=$APPLE_ID"
+                echo "APPLE_PASSWORD=$APPLE_PASSWORD"
+                echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
+              } >> "$GITHUB_ENV"
+              echo "Notarizing with Apple."
+            fi
+          else
+            echo "No Apple Developer ID set up: signing ad hoc."
+          fi
 
       - uses: pnpm/action-setup@v5
         with:
@@ -109,6 +177,7 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './vanta/src-tauri -> target'
+          key: ${{ matrix.name }}
 
       - name: Install
         working-directory: vanta
@@ -124,30 +193,31 @@ jobs:
           tagName: v__VERSION__
           releaseName: VANTA v__VERSION__
           releaseBody: |
-            Download the file for your system. Installed copies update themselves: VANTA shows **Update now** or **Remind me later**.
+            Download the file for your computer and open it. Installed copies update themselves: VANTA shows **Update now** or **Remind me later**.
 
-            | System | File |
-            |---|---|
-            | macOS (Apple Silicon) | `VANTA_*_aarch64.dmg` |
-            | macOS (Intel) | `VANTA_*_x64.dmg` |
-            | Windows | `VANTA_*_x64-setup.exe` |
-            | Ubuntu / Linux | `VANTA_*_amd64.AppImage` |
-            | Ubuntu / Debian | `VANTA_*_amd64.deb` |
-            | Fedora | `VANTA-*.x86_64.rpm` |
+            | Computer | File | Install |
+            |---|---|---|
+            | Mac with Apple silicon (M1 and later) | `VANTA_*_aarch64.dmg` | Open it, drag VANTA to Applications |
+            | Mac with Intel | `VANTA_*_x64.dmg` | Open it, drag VANTA to Applications |
+            | Windows (most PCs) | `VANTA_*_x64-setup.exe` | Open it; it installs and starts VANTA |
+            | Windows on ARM | `VANTA_*_arm64-setup.exe` | Open it; it installs and starts VANTA |
+            | Windows 32-bit | `VANTA_*_x86-setup.exe` | Open it; it installs and starts VANTA |
+            | Ubuntu, Debian, Mint (Intel/AMD) | `VANTA_*_amd64.deb` | Open it, click Install |
+            | Ubuntu, Debian (ARM, e.g. Raspberry Pi 5) | `VANTA_*_arm64.deb` | Open it, click Install |
+            | Fedora (Intel/AMD or ARM) | `VANTA-*.x86_64.rpm` / `VANTA-*.aarch64.rpm` | Open it, click Install |
+            | Any other Linux | `VANTA_*_amd64.AppImage` / `VANTA_*_aarch64.AppImage` | Make it executable, then run it |
 
-            The builds aren't signed with an Apple or Microsoft certificate yet. See the README for the first-run steps.
+            These builds aren't signed with an Apple or Microsoft certificate yet, so the first launch shows a warning. See the README for the one extra step.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
 
-      - name: Keep the Linux packages for the start-up test
-        if: runner.os == 'Linux'
+      - name: Keep the installers for the install tests
+        if: matrix.keep != ''
         uses: actions/upload-artifact@v7
         with:
-          name: linux-packages
-          path: |
-            vanta/src-tauri/target/release/bundle/appimage/*.AppImage
-            vanta/src-tauri/target/release/bundle/deb/*.deb
+          name: ${{ matrix.keep }}
+          path: ${{ matrix.keep_path }}
           if-no-files-found: error
           retention-days: 7
 
@@ -159,13 +229,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
-        pkg: [appimage, deb]
+        include:
+          - { os: ubuntu-22.04, arch: x86_64, pkg: appimage }
+          - { os: ubuntu-22.04, arch: x86_64, pkg: deb }
+          - { os: ubuntu-24.04, arch: x86_64, pkg: appimage }
+          - { os: ubuntu-24.04, arch: x86_64, pkg: deb }
+          - { os: ubuntu-24.04-arm, arch: aarch64, pkg: appimage }
+          - { os: ubuntu-24.04-arm, arch: aarch64, pkg: deb }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: linux-packages
+          name: linux-${{ matrix.arch }}
           path: pkgs
 
       - name: Virtual screen
@@ -219,9 +294,43 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Opens the Windows setup with no options, as a double-click does, and checks
+  # it installs without waiting for a click and then starts VANTA.
+  windows-install:
+    name: Installs on Windows (one click)
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x64
+          path: pkgs
+
+      - name: Install and check VANTA starts
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem pkgs -Recurse -Filter '*-setup.exe' | Select-Object -First 1
+          Write-Host "Opening $($setup.Name) with no options"
+          $p = Start-Process -FilePath $setup.FullName -PassThru
+          if (-not $p.WaitForExit(180000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "The installer was still open after 3 minutes: it is waiting for a click, so it isn't one-click."
+          }
+          Write-Host "Installer finished with code $($p.ExitCode)"
+          Start-Sleep -Seconds 15
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\VANTA", "$env:ProgramFiles\VANTA" -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike 'uninstall*' } | Select-Object -First 1
+          if (-not $exe) { throw "VANTA wasn't installed." }
+          Write-Host "Installed: $($exe.FullName)"
+          $running = Get-Process | Where-Object { $_.Path -eq $exe.FullName }
+          if (-not $running) { throw "VANTA was installed but didn't start." }
+          Write-Host "VANTA is running."
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'VANTA.lnk'
+          Write-Host "Desktop shortcut: $(Test-Path $shortcut)"
+
   publish:
     name: Publish
-    needs: [meta, build, linux-start]
+    needs: [meta, build, linux-start, windows-install]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     steps:

@@ -50,6 +50,12 @@
       "signingIdentity": "-",
       "minimumSystemVersion": "11.0"
     },
+    "windows": {
+      "nsis": {
+        "template": "windows/installer.nsi",
+        "installMode": "currentUser"
+      }
+    },
     "linux": {
       "deb": {
         "section": "web",

@@ -4,25 +4,28 @@ An ARG prologue by μLearn. You receive an invitation code, install VANTA (a ful
 
 ## Download
 
-Get the latest build for your system from [Releases](https://github.com/tejaskm-dev/vanta-browser/releases/latest):
+Get the latest build for your computer from [Releases](https://github.com/tejaskm-dev/vanta-browser/releases/latest), then open it:
 
-| System | File | Updates itself |
+| Computer | File | Install |
 |---|---|---|
-| macOS (Apple Silicon) | `VANTA_*_aarch64.dmg` | Yes |
-| macOS (Intel) | `VANTA_*_x64.dmg` | Yes |
-| Windows | `VANTA_*_x64-setup.exe` | Yes |
-| Ubuntu / Linux | `VANTA_*_amd64.AppImage` | Yes |
-| Ubuntu / Debian | `VANTA_*_amd64.deb` | Yes (asks for your password) |
-| Fedora | `VANTA-*.x86_64.rpm` | Yes (asks for your password) |
+| Mac with Apple silicon (M1 and later) | `VANTA_*_aarch64.dmg` | Open it, drag VANTA to Applications |
+| Mac with Intel | `VANTA_*_x64.dmg` | Open it, drag VANTA to Applications |
+| Windows (most PCs) | `VANTA_*_x64-setup.exe` | Open it: it installs and starts VANTA, no questions |
+| Windows on ARM | `VANTA_*_arm64-setup.exe` | Same |
+| Windows 32-bit | `VANTA_*_x86-setup.exe` | Same |
+| Ubuntu, Debian, Mint (Intel/AMD) | `VANTA_*_amd64.deb` | Open it, click Install |
+| Ubuntu, Debian (ARM, e.g. Raspberry Pi 5) | `VANTA_*_arm64.deb` | Open it, click Install |
+| Fedora (Intel/AMD or ARM) | `VANTA-*.x86_64.rpm` / `VANTA-*.aarch64.rpm` | Open it, click Install |
+| Any other Linux | `VANTA_*_amd64.AppImage` / `VANTA_*_aarch64.AppImage` | Make it executable, then run it |
 
-When a new version is released, VANTA shows **Update now** or **Remind me later**. Update now downloads it, installs it and restarts VANTA.
+Every version updates itself. When a new one is released, VANTA shows **Update now** or **Remind me later**; Update now downloads it, installs it and restarts VANTA (on Linux .deb and .rpm installs it asks for your password).
 
-The builds are not signed with an Apple or Microsoft certificate yet:
+The builds aren't signed with an Apple or Microsoft certificate yet, so the first launch shows a warning:
 
-- **macOS:** the first time, right-click VANTA in Applications and choose Open. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/VANTA.app`.
-- **Windows:** if SmartScreen appears, choose More info, then Run anyway.
-- **Ubuntu (AppImage):** `chmod +x VANTA_*.AppImage`, then run it. AppImages need FUSE: `sudo apt install libfuse2` on 22.04, `sudo apt install libfuse2t64` on 24.04 and later.
-- **Ubuntu (.deb):** `sudo apt install ./VANTA_*_amd64.deb`. If a video won't play, `sudo apt install gstreamer1.0-libav`.
+- **macOS:** open VANTA once and close the warning. Then open System Settings → Privacy & Security, scroll down and click **Open Anyway** next to VANTA. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine /Applications/VANTA.app`.
+- **Windows:** if SmartScreen appears, click More info, then Run anyway.
+- **Ubuntu (.deb):** if a video won't play, `sudo apt install gstreamer1.0-libav`.
+- **AppImage:** `chmod +x VANTA_*.AppImage`, then run it. AppImages need FUSE: `sudo apt install libfuse2` on Ubuntu 22.04, `sudo apt install libfuse2t64` on 24.04 and later.
 
 ## Inside VANTA
 
@@ -58,4 +61,6 @@ Bump `version` in `vanta/src-tauri/tauri.conf.json` and `vanta/package.json`, th
 git tag v0.2.0 && git push origin v0.2.0
 ```
 
-GitHub Actions builds every system, signs the update files and publishes the release. Installed copies pick it up on their next check.
+GitHub Actions builds every system and processor, signs the update files, checks the Windows setup and the Linux packages install and start (Ubuntu 22.04 and 24.04, Intel and ARM), then publishes the release. Installed copies pick it up on their next check. From the Actions tab, Run workflow makes a private test build without publishing.
+
+Adding an Apple Developer ID as repository secrets (see `.github/workflows/release.yml`) signs and notarizes the Mac builds, so they open without the warning.

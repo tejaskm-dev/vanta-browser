@@ -13,6 +13,7 @@ import { makeRoses, createRoseLayer } from './roses.js';
 import { createVines, LETTER_ROOTS, TITLE_ROOTS } from './vines.js';
 import { LINES, ACCEPT, greeting } from './script.js';
 import { drawSentence } from './type.js';
+import { sound } from './sound.js';
 
 const A_END = T_LETTER.end;
 const SR_LINES = [
@@ -38,6 +39,7 @@ export function mountIntro(root, options = {}) {
     logo: 'thorn',
     ...options,
   };
+  sound.init({ base: new URL('audio/', o.assetBase) });
   const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   // DOM.
@@ -144,7 +146,10 @@ export function mountIntro(root, options = {}) {
   const onLeave = () => { S.mouse = null; };
   // Impatience is noticed, once in a while.
   const fidget = () => {
-    if (st.phase === 'A' && st.t > T_VANTA.freeze && st.t - S.fidgetAt > 9 && st.t < T_LETTER.end - 3) S.fidgetAt = st.t;
+    if (st.phase === 'A' && st.t > T_VANTA.freeze && st.t - S.fidgetAt > 9 && st.t < T_LETTER.end - 3) {
+      S.fidgetAt = st.t;
+      sound.event('fidget');
+    }
   };
   // The answer lives in a hidden field. While the question is open it keeps the
   // keyboard: a click anywhere, the window coming back, or a stray key returns it.
@@ -153,7 +158,12 @@ export function mountIntro(root, options = {}) {
   const onDown = e => {
     fidget();
     reclaim();
-    if (st.phase === 'C' && st.c.t >= T_TITLE.ready && st.c.leave < 0) st.c.leave = st.c.t;
+    leave();
+  };
+  const leave = () => {
+    if (st.phase !== 'C' || st.c.t < T_TITLE.ready || st.c.leave >= 0) return;
+    st.c.leave = st.c.t;
+    sound.event('leave');
   };
   // A press on the stage would otherwise move focus to the page and take it from the field.
   const onMouseDown = e => { if (asking()) e.preventDefault(); };
@@ -171,7 +181,7 @@ export function mountIntro(root, options = {}) {
       }
     }
     if (st.phase === 'Q' && e.key === 'Enter') submit();
-    if (st.phase === 'C' && e.key === 'Enter' && st.c.t >= T_TITLE.ready && st.c.leave < 0) st.c.leave = st.c.t;
+    if (e.key === 'Enter') leave();
   };
   const onInput = () => {
     if (!asking()) return;
@@ -195,6 +205,7 @@ export function mountIntro(root, options = {}) {
     const reacting = q.react >= 0 && q.t - q.react < 2.6;
     if (ACCEPT.test(answer)) {
       q.accept = q.t;
+      sound.event('accept');
       input.blur();
       const detail = { code: o.code, answer };
       wrap.dispatchEvent(new CustomEvent('vanta:intro-accepted', { bubbles: true, detail }));
@@ -205,6 +216,7 @@ export function mountIntro(root, options = {}) {
       q.react = q.t;
       q.lastAnswer = answer;
       q.reply = q.refusals > 1 ? LINES.refuseN : LINES.refuse1;
+      sound.event('refuse', { again: q.refusals > 1 });
       q.answer = '';
       input.value = '';
       sr.textContent = q.reply;
@@ -240,6 +252,7 @@ export function mountIntro(root, options = {}) {
       else drawLetter(ctx, t, S);
       drawFidget(t);
       fx = fxA(t);
+      sound.track('A', t);
       retitle(t < T_VANTA.type ? 'VANTA' : t < T_LETTER.on ? LINES.notYet : S.greeting);
       for (const [at, line] of SR_LINES) if (t >= at && st.srAt < at) { st.srAt = at; sr.textContent = line; }
       if (t >= T_LETTER.l2b && !st.logged) {
@@ -253,6 +266,7 @@ export function mountIntro(root, options = {}) {
       q.focused = document.activeElement === input;
       drawQuestion(ctx, q, S);
       fx = fxQ(q);
+      sound.track('Q', q.t, q);
       retitle(LINES.question);
       if (q.accept >= 0 && q.t - q.accept > 1.7) enter('C');
     } else if (st.phase === 'C') {
@@ -260,6 +274,7 @@ export function mountIntro(root, options = {}) {
       c.t += step;
       drawTitle(ctx, c, S);
       fx = fxC(c.t, c.leave >= 0 ? c.t - c.leave : -1);
+      sound.track('C', c.t);
       retitle('The Invitation');
       if (c.leave >= 0 && c.t - c.leave > 1.4) {
         st.phase = 'end';

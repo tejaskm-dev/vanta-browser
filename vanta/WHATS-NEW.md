@@ -1,3 +1,3 @@
-- The "Not yet." moment plays smoothly, tear and zoom included
-- Full screen on Mac: the tab bar no longer keeps space for hidden window buttons
-- Update notes read as a short list
+- Sound: music, effects and a voice for the welcome and the invitation
+- Every line is still shown on screen, so it works with the sound off
+- Mute from the tab's speaker, the corner switch, or Settings › Accessibility

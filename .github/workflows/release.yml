@@ -237,6 +237,8 @@ jobs:
           - { os: ubuntu-24.04-arm, arch: aarch64, pkg: appimage }
           - { os: ubuntu-24.04-arm, arch: aarch64, pkg: deb }
     runs-on: ${{ matrix.os }}
+    # A hung apt mirror shouldn't hold the release for hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -252,7 +254,7 @@ jobs:
         if: matrix.pkg == 'deb'
         run: |
           deb=$(find pkgs -name '*.deb' | head -n1)
-          sudo apt-get install -y "./$deb"
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o DPkg::Lock::Timeout=120 "./$deb"
           name=$(dpkg-deb -f "$deb" Package)
           echo "BIN=$(dpkg -L "$name" | grep '^/usr/bin/' | head -n1)" >> "$GITHUB_ENV"
 

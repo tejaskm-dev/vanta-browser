@@ -39,3 +39,13 @@
   padding: 6px 12px; background: #000; color: var(--paper);
   font-family: var(--f-mono); font-weight: 700; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
 }
+
+/* Sound switch over the intro: there, but not in the way. */
+.sound-corner {
+  position: fixed; right: 16px; bottom: 16px; z-index: 50;
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  color: rgba(244, 244, 245, 0.32); background: transparent;
+  transition: color 160ms, background-color 160ms;
+}
+.sound-corner:hover, .sound-corner:focus-visible { color: rgba(244, 244, 245, 0.9); background: rgba(255, 255, 255, 0.07); }
+.sound-corner:focus-visible { outline: 1px solid rgba(229, 36, 43, 0.7); outline-offset: 2px; }

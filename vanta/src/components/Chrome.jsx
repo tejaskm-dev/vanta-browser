@@ -34,7 +34,7 @@ function WindowControls() {
   );
 }
 
-export function TabStrip({ title, his = false, className = '' }) {
+export function TabStrip({ title, his = false, audio = null, className = '' }) {
   const toast = useToast();
   const nativeLights = isTauri && isMac;
   return (
@@ -45,6 +45,7 @@ export function TabStrip({ title, his = false, className = '' }) {
           <span className="tab-face">
             <VMark size={15} dim={his} />
             <span className="tab-title">{title}</span>
+            {audio}
             <button className="tab-x" aria-label="Close tab" onClick={() => toast('This tab stays open.')}>
               <Icon name="x" size={12} />
             </button>

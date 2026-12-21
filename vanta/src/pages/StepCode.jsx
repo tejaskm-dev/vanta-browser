@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { sound } from '@intro/sound.js';
 import { AnimatePresence, motion } from 'motion/react';
 import { Sticker, Slab, Ransom, WaxSeal } from '../components/Bits.jsx';
 import { CodeInput } from '../components/CodeInput.jsx';
@@ -33,6 +34,7 @@ export function StepCode({ data, setData, setUi, next }) {
   const submit = () => {
     if (state === 'checking' || state === 'ok') return;
     if (code.length < LENGTH) {
+      sound.event('code-bad');
       setState('bad');
       setMsg(MSG.short);
       input.current?.focus();
@@ -42,11 +44,13 @@ export function StepCode({ data, setData, setUi, next }) {
     setMsg('');
     later(() => {
       if (!check(code)) {
+        sound.event('code-bad');
         setState('bad');
         setMsg(MSG.bad);
         input.current?.focus();
         return;
       }
+      sound.event('code-ok');
       setState('ok');
       setMsg(MSG.ok);
       setData(d => ({ ...d, code: format(code) }));

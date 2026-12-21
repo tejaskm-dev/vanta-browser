@@ -189,3 +189,8 @@ html:not(.fullscreen) .tabstrip.native-lights { padding-left: 86px; }
   opacity: 0; pointer-events: none; transition: opacity 0.3s;
 }
 .dim.on { opacity: 1; pointer-events: auto; }
+
+/* The playing tab's speaker; a click mutes it. */
+.tab-audio { display: grid; place-items: center; width: 20px; height: 20px; margin-right: 2px; color: inherit; opacity: 0.75; transition: opacity 120ms, background-color 120ms; }
+.tab-audio:hover { opacity: 1; background: rgba(0, 0, 0, 0.25); }
+.tab-audio.muted { opacity: 0.5; }

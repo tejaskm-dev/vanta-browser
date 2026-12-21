@@ -1,14 +1,16 @@
 // VANTA: the shell, the first-run flow, and the hand-off to the intro.
 //   boot → onboarding (code → you → import → setup) → intro → browser
 // Played once: after that VANTA opens straight to the browser (lib/firstrun.js).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { T_VANTA } from '@intro/vanta.js';
 import { LINES } from '@intro/script.js';
+import { sound } from '@intro/sound.js';
 import { ToastHost } from './components/Toast.jsx';
 import { TabStrip, Toolbar, PermissionPrompt } from './components/Chrome.jsx';
 import { Takeover, HANDOFF, useSetupClock } from './components/Takeover.jsx';
 import { IntroStage } from './components/IntroStage.jsx';
+import { TabAudio, SoundCorner } from './components/SoundToggle.jsx';
 import { Boot } from './components/Boot.jsx';
 import { Envelope, NameTag, ImportArt, SetupArt } from './components/Art.jsx';
 import { Onboarding } from './pages/Onboarding.jsx';
@@ -32,7 +34,7 @@ function ClockTab({ title }) {
   const t = useSetupClock();
   const his = t >= T_VANTA.type;
   useEffect(() => { setTitle(his ? LINES.notYet : 'VANTA'); }, [his]);
-  return <TabStrip title={his ? LINES.notYet : title} his={his} className="sink" />;
+  return <TabStrip title={his ? LINES.notYet : title} his={his} audio={<TabAudio />} className="sink" />;
 }
 
 function SetupPanel() {
@@ -50,6 +52,24 @@ export default function App() {
   const setPhase = useCallback(phase => setUi(u => ({ ...u, phase })), []);
   const bootDone = useCallback(() => setStage(s => (s === 'boot' ? 'onboarding' : s)), []);
 
+  // Sound plays only in the welcome: setup, his takeover and the intro.
+  useEffect(() => {
+    if (stage === 'browser' || stage === 'app') { sound.scene('off'); return; }
+    sound.init({ base: new URL('intro-assets/audio/', document.baseURI) });
+    if (stage === 'onboarding') sound.scene('onboarding');
+  }, [stage]);
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (step !== lastStep.current && stage === 'onboarding') sound.event('step');
+    lastStep.current = step;
+  }, [step, stage]);
+  useEffect(() => {
+    if (stage !== 'onboarding') return;
+    const down = e => { if (e.target.closest?.('button, [role="button"], [role="switch"]')) sound.event('click'); };
+    window.addEventListener('pointerdown', down, true);
+    return () => window.removeEventListener('pointerdown', down, true);
+  }, [stage]);
+
   useEffect(() => {
     if (data.name) localStorage.setItem('vanta.name', data.name);
     if (data.code) localStorage.setItem('vanta.code', data.code);
@@ -59,7 +79,12 @@ export default function App() {
   if (stage === 'app') return <CrashGuard name="VANTA"><AppWindow /></CrashGuard>;
 
   if (stage === 'intro') {
-    return <IntroStage code={data.code} startAt={HANDOFF} onTitle={setTitle} onStart={() => { markSetupDone(); setTitle('VANTA'); setStage('browser'); }} />;
+    return (
+      <>
+        <IntroStage code={data.code} startAt={HANDOFF} onTitle={setTitle} onStart={() => { markSetupDone(); setTitle('VANTA'); setStage('browser'); }} />
+        <SoundCorner />
+      </>
+    );
   }
 
   const browsing = stage === 'browser';

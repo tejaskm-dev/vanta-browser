@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { checkForUpdate, offerUpdate } from '../../browser/Updater.jsx';
 import { startOver } from '../../lib/firstrun.js';
+import { sound } from '@intro/sound.js';
+import { useMuted } from '../../components/SoundToggle.jsx';
 import { Spot } from '../../components/Spot.jsx';
 import { Icon } from '../../components/Icon.jsx';
 import { VMark } from '../../components/VMark.jsx';
@@ -28,6 +30,17 @@ function Toggle({ k, label, sub, managed, invert }) {
       {managed && <span className="row-lock" title={MANAGED}><Icon name="lock" size={15} /></span>}
       <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} disabled={managed}
         onClick={() => B.setting(k, invert ? on : !on)}><span /></button>
+    </div>
+  );
+}
+
+function SoundRow({ label, sub }) {
+  const on = !useMuted();
+  return (
+    <div className="row">
+      <div className="row-t"><span>{label}</span>{sub && <small>{sub}</small>}</div>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`}
+        onClick={() => sound.setMuted(on)}><span /></button>
     </div>
   );
 }
@@ -176,6 +189,7 @@ const SECTIONS = [
   {
     id: 'accessibility', path: 'accessibility', title: 'Accessibility', icon: 'access',
     rows: [
+      { kind: 'sound', label: 'Play sound in the welcome', sub: 'Music, voice and effects while VANTA sets up. Every line is also shown on screen.' },
       { kind: 'toggle', k: 'liveCaption', label: 'Live Caption', sub: 'Automatically creates captions for English audio and video' },
       { kind: 'toggle', k: 'focusHighlight', label: 'Show a quick highlight on the focused object' },
       { kind: 'toggle', k: 'caretBrowsing', label: 'Navigate pages with a text cursor', sub: `To turn caret browsing on or off, use the shortcut ${isMac ? 'F7' : 'F7'}` },
@@ -217,6 +231,7 @@ function Rows({ rows, q }) {
       {rows.map((r, i) => {
         const key = r.k || r.label || i;
         if (r.kind === 'toggle') return <Toggle key={key} {...r} />;
+        if (r.kind === 'sound') return <SoundRow key={key} {...r} />;
         if (r.kind === 'select') return <Select key={key} {...r} />;
         if (r.kind === 'wallpaper') return <div key={key} className="row col"><div className="row-t"><span>{r.label}</span></div><WallpaperPicker /></div>;
         if (r.kind === 'radio') return <Radio key={key} {...r} />;

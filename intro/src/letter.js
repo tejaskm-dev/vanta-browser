@@ -12,9 +12,10 @@ export const T_LETTER = {
   l1: 18.6, l1Out: 27.2,
   l2: 28.6, morph: 32.5, l2Out: 38.0,
   l2b: 39.2, l2bOut: 42.7,
-  l3: 43.8, l3b: 47.9, l3Out: 53.9,
-  l4: 55.2, l4Out: 63.4,
-  end: 65.4,
+  // From l3b on, set to his voice: "my" at 50.6, "acceptance." ending at 64.8.
+  l3: 43.8, l3b: 50.45, l3Out: 55.0,
+  l4: 56.3, l4Out: 64.9,
+  end: 66.9,
 };
 const T = T_LETTER;
 

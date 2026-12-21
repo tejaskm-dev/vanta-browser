@@ -9,6 +9,7 @@
 // Without WebGL the page keeps the same layers (tint, scanlines, grain, blocks,
 // the collapse) but not the tear, which only a GPU can draw smoothly.
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { sound } from '@intro/sound.js';
 import { rnd } from '../lib/rand.js';
 import { effects, HANDOFF } from '../lib/setup-clock.js';
 import { createTube } from '../lib/tube.js';
@@ -51,6 +52,7 @@ export function Takeover({ active, start = 0, paused = false, speed = 1, onDone,
       last = now;
       if (!paused) cur += dt * speed;
       tube?.frame(cur);
+      sound.track('A', cur);
       setT(cur);
       if (cur >= HANDOFF && !fired) {
         fired = true;

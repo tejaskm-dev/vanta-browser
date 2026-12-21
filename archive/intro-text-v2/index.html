@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VANTA setup</title>
+<!-- Dev only: vendor EB Garamond before this ships inside offline VANTA. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="intro.css">
+</head>
+<body>
+<main>
+  <!-- 1. The ordinary part: the last step of VANTA's own setup. -->
+  <section id="setup" class="setup">
+    <div class="setup-card">
+      <div class="setup-mark">VANTA</div>
+      <h1 class="setup-title">Finishing setup</h1>
+      <ol class="setup-steps">
+        <li><span class="state"></span><span class="label">Invitation code verified</span></li>
+        <li><span class="state"></span><span class="label">Profile created</span></li>
+        <li><span class="state"></span><span class="label">Preferences saved</span></li>
+        <li><span class="state"></span><span class="label" id="opening">Opening VANTA…</span></li>
+      </ol>
+      <p class="setup-foot">Provided by μLearn</p>
+    </div>
+  </section>
+
+  <!-- 2. The letter he types, live. -->
+  <section id="letter" class="letter" hidden>
+    <div id="sheet" class="sheet"></div>
+  </section>
+
+  <!-- 3. The title, once the player has accepted. -->
+  <section id="title" class="title" hidden>
+    <p class="t-the">The</p>
+    <h1 class="t-main" id="tmain" aria-label="Invitation"></h1>
+    <p class="t-code" id="tcode"></p>
+  </section>
+
+  <p id="hint" class="hint">Type your answer, then press Enter.</p>
+  <div id="sr" class="sr-only" aria-live="polite"></div>
+</main>
+<script src="intro.js"></script>
+</body>
+</html>

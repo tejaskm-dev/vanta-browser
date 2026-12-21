@@ -1,0 +1,41 @@
+/* The takeover: tube effects, the tear, the CRT collapse. Mirrors intro/src/post.js. */
+.crt-stage { position: fixed; inset: 0; overflow: hidden; background: #000; }
+.crt-screen { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 50%; }
+.crt-stage.live .crt-screen { will-change: transform, filter; }
+.crt-stage.live .sink { filter: brightness(calc(1 - var(--sink, 0))); }
+.fx { position: absolute; inset: 0; z-index: 50; pointer-events: none; }
+.fx > div { position: absolute; inset: 0; }
+.fx-tint { background: rgb(255, 46, 40); mix-blend-mode: multiply; }
+.fx-scan { background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px); }
+.fx-vig { background: radial-gradient(ellipse 78% 72% at 50% 50%, transparent 42%, rgba(0, 0, 0, 0.85) 100%); }
+.fx-grain { mix-blend-mode: overlay; background-repeat: repeat; }
+.fx-burn { background: #fff8ee; }
+.fx-blocks i { position: absolute; width: 5.56%; height: 10%; mix-blend-mode: difference; }
+.fx-blocks i.r { background: #c8102e; }
+.fx-blocks i.c { background: #19d3d8; }
+.crt-halo {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: #fff; border-radius: 2px; pointer-events: none;
+  box-shadow: 0 0 24px 8px rgba(255, 220, 210, 0.9), 0 0 90px 34px rgba(255, 120, 110, 0.35);
+}
+.fx-defs { position: absolute; width: 0; height: 0; }
+.intro-host { position: fixed; inset: 0; background: #000; }
+
+/* Boot */
+.boot { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; gap: 22px; overflow: hidden; background: #000; }
+.boot-slash { position: absolute; inset: -20% 25%; background: var(--red); }
+.boot-slab {
+  position: absolute; left: 0; right: 0; top: 50%; height: 190px; margin-top: -95px;
+  background:
+    radial-gradient(circle, rgba(0, 0, 0, 0.45) 0 2.4px, transparent 2.9px) 0 0 / 10px 10px,
+    var(--red);
+  transform-origin: left;
+  clip-path: polygon(0 14%, 100% 0, 100% 86%, 0 100%);
+}
+.boot-mark { position: relative; }
+.boot-word { position: relative; font-size: 156px; color: var(--paper); text-shadow: 7px 7px 0 #000; }
+.boot-tag {
+  position: absolute; top: calc(50% + 104px); left: 50%;
+  padding: 6px 12px; background: #000; color: var(--paper);
+  font-family: var(--f-mono); font-weight: 700; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
+}

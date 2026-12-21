@@ -1,0 +1,35 @@
+/* Terminal: GNOME Terminal's own palette and header bar. Bold text uses the
+   bright colours, as GNOME does. */
+.app-term {
+  --t-bg: #171421; --t-fg: #d0cfcc;
+  --t0: #171421; --t1: #c01c28; --t2: #26a269; --t3: #a2734c; --t4: #12488b; --t5: #a347ba; --t6: #2aa1b3; --t7: #d0cfcc;
+  --t8: #5e5c64; --t9: #f66151; --t10: #33da7a; --t11: #e9ad0c; --t12: #2a7bde; --t13: #c061cb; --t14: #33c7de; --t15: #ffffff;
+  display: flex; flex-direction: column; height: 100%; color: var(--t-fg); background: var(--t-bg);
+}
+.t-head { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 6px; color: #fff; background: #2e2e32; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+.t-head .f-btn { color: #fff; }
+.t-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-weight: 700; font-size: 14px; }
+.t-tabs { display: flex; gap: 4px; padding: 4px 6px; background: #2e2e32; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+.t-tab { position: relative; display: flex; align-items: center; justify-content: center; flex: 1; min-width: 0; height: 32px; padding: 0 32px; font-size: 13.5px; color: rgba(255, 255, 255, 0.7); border-radius: 6px; cursor: default; }
+.t-tab span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.t-tab:hover { background: rgba(255, 255, 255, 0.06); }
+.t-tab.on { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.t-tab button { position: absolute; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; color: inherit; border-radius: 50%; opacity: 0; }
+.t-tab:hover button, .t-tab.on button { opacity: 1; }
+.t-tab button:hover { background: rgba(255, 255, 255, 0.15); }
+.t-body { position: relative; flex: 1; min-height: 0; }
+.t-screen {
+  position: absolute; inset: 0; display: none; overflow-y: auto; padding: 4px 6px 10px;
+  font: 14px/1.32 var(--f-mono); font-variant-ligatures: none; white-space: pre-wrap; word-break: break-all;
+  outline: none; cursor: text; user-select: text; -webkit-user-select: text;
+}
+.t-screen.on { display: block; }
+.t-screen::selection, .t-screen *::selection { background: rgba(255, 255, 255, 0.28); color: inherit; }
+.t-screen::-webkit-scrollbar { width: 10px; }
+.t-screen::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border: 3px solid var(--t-bg); border-radius: 6px; }
+.t-line { min-height: 1.32em; }
+.t-cursor { background: var(--t-fg); color: var(--t-bg); }
+.t-screen:not(:focus-within) .t-cursor { background: none; color: inherit; outline: 1px solid var(--t-fg); outline-offset: -1px; }
+.t-cursor.idle { opacity: 0.55; }
+.t-measure { position: absolute; visibility: hidden; pointer-events: none; }
+.t-input { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; opacity: 0; border: 0; resize: none; overflow: hidden; pointer-events: none; }

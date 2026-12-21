@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+vanta/dist/
+vanta/src-tauri/target/
+*.log
+
+# Secrets: never commit these (the updater signing key lives in GitHub secrets)
+.env
+.env.*
+*.key
+*.key.pub
+*.pem
+
+# Not ours to publish: a third-party upscaler binary and web reference images
+tools/realesrgan/
+references/
+
+# Local editor and OS files
+.claude/
+.DS_Store
+.vscode/
+.idea/

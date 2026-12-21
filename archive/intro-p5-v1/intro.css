@@ -1,0 +1,168 @@
+/* THE INVITATION — intro sequence
+   Inks: warm black, ivory, vermilion, oxblood. Gold only when Dracula is present. */
+:root {
+  --black: #0b0809;
+  --ivory: #ede3d0;
+  --red: #d7261e;
+  --oxblood: #5e0a10;
+  --gold: #b8975a;
+  --serif: "Cormorant Garamond", "Cormorant", Garamond, Georgia, serif;
+  --didone: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+body { cursor: none; }
+body.debug { cursor: default; }
+
+#viewport { position: fixed; inset: 0; background: #000; overflow: hidden; }
+#stage {
+  position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; overflow: hidden;
+  background: var(--black); transform-origin: 50% 50%;
+  font-family: var(--serif); color: var(--ivory);
+}
+#world, #fx, #halftone, #grain, #vignette, #flash, #curtain { position: absolute; inset: 0; }
+#world { will-change: transform, filter; }
+#fx { pointer-events: none; }
+
+/* Print texture over everything: halftone dots + grain + vignette */
+#halftone {
+  pointer-events: none; opacity: .22; mix-blend-mode: multiply;
+  background-image: radial-gradient(circle, rgba(0,0,0,.9) 1.1px, transparent 1.6px);
+  background-size: 6px 6px;
+}
+#grain { pointer-events: none; opacity: .09; mix-blend-mode: overlay; background-size: 256px 256px; }
+#vignette { pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgba(0,0,0,.62) 100%); }
+#flash { pointer-events: none; opacity: 0; }
+#curtain { pointer-events: none; background: #000; opacity: 0; }
+
+.scene { position: absolute; inset: 0; display: none; overflow: hidden; }
+.layer { position: absolute; inset: 0; }
+.plate { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform; }
+.fill { position: absolute; inset: 0; }
+svg.full { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: visible; }
+
+/* ---------- Act 0: the onboarding the sequence interrupts ---------- */
+.onboard { position: absolute; inset: 0; background: #141012; display: grid; place-items: center; }
+.onboard-card { width: 620px; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: #d9d1c4; }
+.onboard-mark { font-size: 15px; letter-spacing: .42em; color: #8d847a; margin-bottom: 30px; }
+.onboard-title { font-size: 34px; font-weight: 500; margin: 0 0 30px; color: #efe7da; }
+.onboard-bar { height: 4px; background: #2a2427; border-radius: 2px; overflow: hidden; }
+.onboard-fill { height: 100%; width: 0; background: #d9d1c4; }
+.onboard-note { margin-top: 16px; font-size: 16px; color: #8d847a; }
+
+/* ---------- Monologue text: calm, Dracula's own voice ---------- */
+.lines {
+  position: absolute; font-family: var(--serif); font-style: italic; font-weight: 500;
+  font-size: 54px; line-height: 1.24; color: var(--ivory); letter-spacing: .005em;
+  text-shadow: 0 2px 18px rgba(0,0,0,.65);
+}
+.lines .w { display: inline-block; opacity: 0; will-change: transform, opacity, filter; }
+.lines.small { font-size: 44px; }
+
+/* Black slab behind text: skewed, hard-edged, slides in like a panel */
+.slab {
+  position: absolute; background: var(--black);
+  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+  will-change: transform;
+}
+.slab::after { /* thin red edge, the only ornament */
+  content: ""; position: absolute; left: 3%; right: 0; top: 0; height: 5px; background: var(--red);
+}
+
+/* ---------- Letter-card slam: the Persona grammar, in our serif ---------- */
+.slam {
+  position: absolute; white-space: nowrap; line-height: 1;
+  display: flex; flex-direction: column; gap: .08em;
+}
+.slam .row { display: flex; align-items: center; }
+.slam .card {
+  display: inline-block; padding: .02em .09em .04em; margin: 0 .015em;
+  opacity: 0; will-change: transform, opacity; transform-origin: 50% 60%;
+}
+.slam .gap { display: inline-block; width: .34em; }
+.card.k-ivory  { background: var(--ivory); color: var(--black); font-family: var(--didone); font-weight: 800; box-shadow: .06em .06em 0 var(--black); }
+.card.k-black  { background: var(--black); color: var(--ivory); font-family: var(--serif); font-style: italic; font-weight: 600; box-shadow: .05em .05em 0 var(--red); }
+.card.k-red    { background: var(--red); color: var(--black); font-family: var(--didone); font-style: italic; font-weight: 700; box-shadow: .06em .06em 0 var(--black); }
+.card.k-bare   { color: var(--ivory); font-family: var(--serif); font-weight: 700; font-size: 1.12em; text-shadow: .05em .05em 0 var(--black); }
+.card.k-blackred { background: var(--black); color: var(--red); font-family: var(--didone); font-weight: 900; box-shadow: .05em .05em 0 var(--ivory); }
+/* gold set: Dracula signing his own invitation */
+.card.k-goldblack { background: var(--black); color: var(--gold); font-family: var(--didone); font-weight: 700; box-shadow: .05em .05em 0 var(--oxblood); }
+.card.k-ox     { background: var(--oxblood); color: var(--ivory); font-family: var(--serif); font-style: italic; font-weight: 600; box-shadow: .06em .06em 0 var(--black); }
+.card.k-goldbare { color: var(--gold); font-family: var(--serif); font-style: italic; font-weight: 700; font-size: 1.12em; text-shadow: .04em .04em 0 var(--black); }
+
+/* ---------- Vortex (cards, numerals, clock hands) ---------- */
+.vortex { position: absolute; inset: 0; perspective: 900px; perspective-origin: 50% 50%; }
+.vortex .orbit { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+.vx { position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform, opacity; }
+.vcard { width: 176px; height: 248px; margin: -124px 0 0 -88px; transform-style: preserve-3d; }
+.vcard .face, .vcard .back {
+  position: absolute; inset: 0; border-radius: 9px; backface-visibility: hidden; border: 3px solid var(--black);
+}
+.vcard .face { background: var(--ivory); color: var(--black); font-family: var(--didone); }
+.vcard .face.red { color: var(--red); }
+.vcard .face .idx { position: absolute; left: 12px; top: 8px; font-size: 40px; font-weight: 700; line-height: .95; text-align: center; }
+.vcard .face .pip { position: absolute; inset: 0; display: grid; place-items: center; font-size: 100px; }
+.vcard .back {
+  transform: rotateY(180deg); background-color: var(--red);
+  background-image: repeating-linear-gradient(45deg, rgba(11,8,9,.9) 0 3px, transparent 3px 14px),
+                    repeating-linear-gradient(-45deg, rgba(11,8,9,.9) 0 3px, transparent 3px 14px);
+  display: grid; place-items: center; color: var(--ivory); font-size: 80px;
+}
+.vnum { font-family: var(--didone); font-weight: 700; line-height: 1; white-space: nowrap; transform: translate(-50%, -50%); }
+.vhand { transform: translate(-50%, -50%); }
+
+/* ---------- Credit + title ---------- */
+.credit {
+  position: absolute; left: 0; right: 0; top: 470px; text-align: center;
+  font-family: var(--serif); font-weight: 400; font-size: 66px; letter-spacing: .07em; color: var(--ivory);
+}
+.credit .ch { opacity: 0; }
+.credit .cursor { display: inline-block; width: .5em; height: .82em; background: var(--ivory); vertical-align: -.08em; margin-left: .06em; }
+.rule { position: absolute; left: 50%; width: 0; height: 0; }
+.rule svg { position: absolute; left: -260px; top: -14px; width: 520px; height: 28px; overflow: visible; }
+
+.title-wrap { position: absolute; left: 0; right: 0; top: 340px; text-align: center; }
+.title-the {
+  font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 50px;
+  letter-spacing: .34em; color: var(--gold); margin-right: -.34em; opacity: 0;
+}
+.title-main {
+  margin-top: 6px; font-family: var(--didone); font-weight: 500; font-size: 168px; line-height: 1;
+  letter-spacing: .12em; margin-right: -.12em; color: var(--ivory);
+  text-shadow: 0 0 40px rgba(215,38,30,.35), 0 4px 0 rgba(0,0,0,.6);
+}
+.title-main .L { display: inline-block; opacity: 0; will-change: transform, opacity, filter; }
+.title-orn { position: relative; height: 60px; margin-top: 22px; }
+.title-orn svg { position: absolute; left: 50%; top: 0; width: 900px; height: 60px; margin-left: -450px; overflow: visible; }
+.prompt {
+  position: absolute; left: 0; right: 0; top: 846px; text-align: center;
+  font-family: var(--serif); font-style: italic; font-size: 36px; text-shadow: 0 2px 14px #000; letter-spacing: .1em; color: var(--ivory); opacity: 0;
+}
+canvas.embers { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+
+/* ---------- Debug bar (?debug) ---------- */
+#debug {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; align-items: center;
+  padding: 10px 16px; background: rgba(0,0,0,.75); color: #ddd; font: 13px/1 ui-monospace, monospace; z-index: 10;
+}
+#debug[hidden] { display: none; }
+#debug input { flex: 1; }
+#debug button { font: inherit; padding: 6px 10px; }
+#debug output { width: 64px; text-align: right; }
+
+@media (prefers-reduced-motion: reduce) {
+  #flash { display: none; }
+}
+
+/* ---------- Added with the engine ---------- */
+.stamp { position: absolute; will-change: transform; display: none; }
+.stamp .plate { filter: drop-shadow(10px 16px 0 rgba(11,8,9,.55)); }
+.code-line {
+  margin-top: 16px; min-height: 1.2em; font-family: var(--serif); font-style: italic; font-size: 30px;
+  letter-spacing: .08em; color: var(--gold); opacity: 0;
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

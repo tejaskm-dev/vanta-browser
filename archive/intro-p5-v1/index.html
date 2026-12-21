@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VANTA: The Invitation</title>
+<!-- Dev only: VANTA runs offline, so vendor these font files before shipping. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="intro.css">
+</head>
+<body>
+<p class="sr-only">For centuries, I have watched humanity search for answers to questions it was never prepared to ask. Yet you defied what should have been inevitable. How fascinating. I confess, your defiance has earned what few mortals ever have: my undivided attention. Consider this an invitation, though I cannot promise you will remain unchanged by its acceptance. μLearn presents The Invitation. Press any key to accept.</p>
+<div id="viewport">
+  <div id="stage" aria-label="The Invitation intro sequence">
+    <div id="world"></div>
+    <div id="fx"></div>
+    <div id="halftone"></div>
+    <div id="grain"></div>
+    <div id="vignette"></div>
+    <div id="flash"></div>
+    <div id="curtain"></div>
+  </div>
+</div>
+<div id="debug" hidden>
+  <button id="dbg-play" type="button">Pause</button>
+  <input id="dbg-scrub" type="range" min="0" max="50" step="0.001" value="0" aria-label="Timeline">
+  <output id="dbg-time">0.00</output>
+</div>
+<script src="intro.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+/* Motion for the browser. Things open from where they were asked for and leave
+   the same way: quick and calm, nothing bounces for long. Entrances fill
+   "backwards", so no animation styles linger once they finish. Tabs, bubbles,
+   dialogs and toasts are animated in JS (motion/react); the rest is here. */
+:root { --m-ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-grow { from { opacity: 0; scale: 0.94; } }
+@keyframes m-drop { from { opacity: 0; translate: 0 -6px; } }
+@keyframes m-pop { from { opacity: 0; scale: 0.55; } }
+
+/* Menus grow out of the click or the button that opened them (Menu.jsx sets the origin) */
+.vmenu { animation: m-grow 150ms var(--m-ease) backwards; }
+.vmenu-sub { animation-duration: 110ms; }
+
+/* Address bar suggestions, the find bar and the bookmarks bar drop out of the toolbar */
+.omni-list { transform-origin: 50% 0; animation: m-drop 140ms var(--m-ease) backwards; }
+.findbar { animation: m-drop 160ms var(--m-ease) backwards; }
+.bmbar { animation: m-drop 160ms var(--m-ease) backwards; }
+
+/* Pages fade in when their tab comes forward or they change */
+.page.on > * { animation: m-fade 170ms ease-out backwards; }
+.ip-main { animation: m-fade 170ms ease-out backwards; }
+
+/* DevTools slides in from the edge it is docked to */
+.dt { animation: m-fade 200ms var(--m-ease) backwards; }
+.dt-bottom .dt { animation-name: dt-up; }
+.dt-right .dt { animation-name: dt-left; }
+@keyframes dt-up { from { opacity: 0; translate: 0 22px; } }
+@keyframes dt-left { from { opacity: 0; translate: 22px 0; } }
+
+/* The downloads button arrives with a small pop; its ring fills smoothly */
+.key-dl { animation: m-pop 300ms cubic-bezier(0.34, 1.5, 0.64, 1) backwards; }
+.dl-ring { animation: m-fade 200ms ease-out backwards; }
+.dl-ring circle { transition: stroke-dasharray 300ms var(--m-ease); }
+
+/* Hover, press and on/off states ease instead of snapping */
+.tab-face, .newtab, .key-face, .bm, .omni-face, .tab-x,
+:is(.bubble, .modal, .ntp-cust) button, .ip-nav, .btn, .btn-p, .btn-o {
+  transition: background-color 120ms, color 120ms, box-shadow 120ms, opacity 120ms, scale 90ms;
+}
+.key:active:not(:disabled) .key-face, .newtab:active, .tab-x:active { scale: 0.9; }
+.switch { transition: background 140ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vmenu, .omni-list, .findbar, .bmbar, .page.on > *, .ip-main, .dt, .key-dl, .dl-ring { animation: none; }
+  .dl-ring circle { transition: none; }
+}

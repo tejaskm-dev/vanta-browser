@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VANTA setup</title>
+<!-- Dev only. VANTA must bundle these fonts: it runs offline. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&family=Geist:wght@300..700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #intro { position: fixed; inset: 0; }
+</style>
+</head>
+<body>
+<!-- He reads the source too. -->
+<div id="intro"></div>
+<script type="module">
+  import { mountIntro } from './src/app.js';
+
+  // Review params: ?code=VX-0427 ?speed=2 ?at=q|title ?t=12.5 ?pause ?debug ?logo=blade
+  const p = new URLSearchParams(location.search);
+  const at = p.get('at');
+  const intro = mountIntro(document.getElementById('intro'), {
+    code: p.get('code') || '',
+    speed: Math.min(20, Math.max(0.25, Number(p.get('speed')) || 1)),
+    start: at === 'q' ? 'Q' : at === 'title' ? 'C' : 'A',
+    startAt: Number(p.get('t')) || 0,
+    paused: p.has('pause'),
+    debug: p.has('debug'),
+    logo: p.get('logo') || 'thorn',
+    at1x: p.get('at1x') ? p.get('at1x').split(',').map(Number) : null,
+  });
+  window.intro = intro;
+</script>
+</body>
+</html>

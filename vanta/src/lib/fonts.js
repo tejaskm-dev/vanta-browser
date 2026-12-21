@@ -8,7 +8,7 @@ import archivoI from '@fontsource-variable/archivo/files/archivo-latin-wdth-ital
 import corm from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
 import cormI from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-italic.woff2?url';
 
-const FACES = [
+export const FACES = [
   ['Geist', geist, { weight: '100 900' }],
   ['Geist', geistI, { weight: '100 900', style: 'italic' }],
   ['Geist Mono', mono, { weight: '100 900' }],

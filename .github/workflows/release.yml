@@ -340,6 +340,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ needs.meta.outputs.tag }}
     steps:
+      - uses: actions/checkout@v6
       # The manifest is written while the release is a draft, so its links go
       # through GitHub's API, which allows 60 requests an hour per network for
       # visitors who aren't signed in: a lab of players on one Wi-Fi would hit
@@ -349,7 +350,9 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --output latest.json --clobber
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | {key: (.apiUrl | split("/") | last), value: .name}] | from_entries' > names.json
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-          jq --arg base "$base" --slurpfile names names.json '
+          # notes: what the Update now popup lists, one plain line per change.
+          jq --arg base "$base" --rawfile notes vanta/WHATS-NEW.md --slurpfile names names.json '
+            .notes = ($notes | rtrimstr("\n")) |
             .platforms |= with_entries(
               .value.url |= (
                 if startswith("https://api.github.com/") then
@@ -358,6 +361,12 @@ jobs:
           jq -r '.platforms | to_entries[] | "\(.key)\t\(.value.url)"' latest.new.json
           mv latest.new.json latest.json
           gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Put what's new at the top of the release page
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > body.md
+          { printf "## What's new\n\n"; cat vanta/WHATS-NEW.md; printf "\n## Download\n\n"; cat body.md; } > notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
 
       - name: Publish the release
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

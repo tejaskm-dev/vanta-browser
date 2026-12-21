@@ -1,27 +1,15 @@
 // Finishing setup, on the intro's clock. At the freeze, the last row's label
 // is deleted by someone else, and replaced.
 import { T_VANTA } from '@intro/vanta.js';
-import { LINES } from '@intro/script.js';
 import { kf, clamp, E, lerp } from '@intro/core.js';
 import { Sticker } from '../components/Bits.jsx';
 import { Icon } from '../components/Icon.jsx';
 import { useSetupClock } from '../components/Takeover.jsx';
 import { TOTAL } from '../lib/staged.js';
+import { label, blink as blinkAt, LAST_ROW } from '../lib/setup-clock.js';
 
 const V = T_VANTA;
 const ROW = 62;
-
-function label(t, orig) {
-  if (t < V.freeze) return { text: orig, his: false };
-  if (t < V.type) {
-    const k = Math.max(0, orig.length - Math.floor(((t - V.freeze) / (V.delEnd - V.freeze)) * orig.length));
-    return { text: orig.slice(0, k), his: false, caret: true };
-  }
-  const steps = [0, 0.11, 0.2, 0.27, 0.5, 0.6, 0.68, 0.8];
-  let k = 0;
-  for (let i = 0; i < steps.length; i++) if (t - V.type >= steps[i]) k = i + 1;
-  return { text: LINES.notYet.slice(0, k), his: true, caret: true };
-}
 
 function Mark({ state, t, at }) {
   if (state === 'done') {
@@ -56,13 +44,13 @@ export function StepSetup({ data }) {
     ['Invitation verified', data.code || 'UMBRA-713'],
     ['Profile created', data.name || 'Guest'],
     ['History imported', `${TOTAL.toLocaleString('en-US')} items`],
-    ['Opening VANTA', null],
+    [LAST_ROW, null],
   ];
   const { done } = V;
   const active = kf(t, [[0, 0], [done[0] + 0.25, 0, 'inOut'], [done[0] + 0.7, 1], [done[1] + 0.25, 1, 'inOut'], [done[1] + 0.7, 2], [done[2] + 0.25, 2, 'inOut'], [done[2] + 0.7, 3]]);
   const pct = Math.floor(kf(t, [[0.4, 0, 'out'], [done[0], 22, 'out'], [done[1], 48, 'out'], [done[2], 73, 'out'], [6.2, 98], [V.stall, 99]]));
   const last = label(t, rows[3][0]);
-  const blink = 0.5 + 0.5 * Math.cos((t - (last.his ? V.type : V.freeze)) * (last.his ? 6 : 7));
+  const blink = blinkAt(t, last.his);
 
   return (
     <div className="step step-setup">

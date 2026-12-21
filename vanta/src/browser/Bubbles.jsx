@@ -392,6 +392,15 @@ export function DialogLayer() {
   const C = d && DIALOGS[d.kind];
   return <AnimatePresence>{C && <C key={d.kind} data={d.data} />}</AnimatePresence>;
 }
+// The release's what's-new lines as plain text: list items only (tables,
+// headings and install steps are for the download page), markdown removed.
+function updateNotes(body = '') {
+  const plain = l => l.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
+  const lines = body.split('\n').map(l => l.trim());
+  const items = lines.filter(l => /^[-*]\s+/.test(l)).map(l => plain(l.replace(/^[-*]\s+/, '')));
+  return items.filter(Boolean).slice(0, 6);
+}
+
 // A new version: Update now or Remind me later. While it installs it can't be dismissed.
 function UpdateDialog({ data }) {
   const { update } = data;
@@ -403,12 +412,12 @@ function UpdateDialog({ data }) {
     installUpdate(update, p => setSt(p)).catch(err => setSt({ phase: 'error', msg: String(err?.message || err) }));
   };
   const pct = st.total ? Math.min(100, Math.round((st.got / st.total) * 100)) : null;
-  const notes = (update.body || '').trim().split('\n').filter(Boolean).slice(0, 6);
+  const notes = updateNotes(update.body);
   return (
     <Modal title={st.phase === 'error' ? 'Update didn’t install' : `VANTA ${update.version} is ready`} onClose={close}>
       {st.phase === 'ask' && <>
         <p className="modal-p">You have version {update.currentVersion}. Updating takes a moment, then VANTA restarts with your tabs.</p>
-        {notes.length > 0 && <ul className="upd-notes">{notes.map((n, i) => <li key={i}>{n.replace(/^[-*]\s*/, '')}</li>)}</ul>}
+        {notes.length > 0 && <ul className="upd-notes">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       </>}
       {working && <>
         <p className="modal-p">{st.phase === 'download' ? (pct == null ? 'Downloading…' : `Downloading… ${pct}%`) : st.phase === 'install' ? 'Installing…' : 'Restarting VANTA…'}</p>

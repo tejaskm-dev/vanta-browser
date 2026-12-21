@@ -13,7 +13,8 @@
   padding: 0 0 0 16px;
   background: #070709;
 }
-.tabstrip.native-lights { padding-left: 86px; }
+/* Room for the macOS window buttons, which full screen hides. */
+html:not(.fullscreen) .tabstrip.native-lights { padding-left: 86px; }
 .lights { display: flex; gap: 8px; align-self: center; margin: 0 24px 0 2px; }
 .lights i { display: block; width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
 .lights i:nth-child(2) { background: #febc2e; }

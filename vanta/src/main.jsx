@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { loadFonts } from './lib/fonts.js';
 import App from './App.jsx';
 import { install } from './devtools/capture.js';
+import { watchFullscreen } from './lib/native.js';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/chrome.css';
@@ -21,6 +22,7 @@ import './styles/motion.css';
 const OVERLAY = location.hash === '#overlay';
 
 if (!OVERLAY) install();
+watchFullscreen();
 
 loadFonts().finally(async () => {
   const Root = OVERLAY ? (await import('./browser/Overlay.jsx')).Overlay : App;

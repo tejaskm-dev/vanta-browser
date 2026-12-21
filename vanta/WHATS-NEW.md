@@ -1,0 +1,3 @@
+- The "Not yet." moment plays smoothly, tear and zoom included
+- Full screen on Mac: the tab bar no longer keeps space for hidden window buttons
+- Update notes read as a short list

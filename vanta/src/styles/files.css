@@ -193,7 +193,7 @@ button.f-other-row:hover { background: var(--g-press); }
 .appwin { position: fixed; inset: 0; overflow: hidden; background: var(--g-view, #1e1e1e); }
 .appwin > .page { display: block; }
 .appwin header { cursor: default; -webkit-user-select: none; user-select: none; }
-.appwin.aw-native .f-side-h, .appwin.aw-native.aw-terminal .t-head, .appwin.aw-native .ge-head, .appwin.aw-native .pv-head, .appwin.aw-native .pp-head { padding-left: 80px; }
+html:not(.fullscreen) .appwin.aw-native :is(.f-side-h, .ge-head, .pv-head, .pp-head), html:not(.fullscreen) .appwin.aw-native.aw-terminal .t-head { padding-left: 80px; }
 .appwin.aw-drawn .f-head, .appwin.aw-drawn .t-head, .appwin.aw-drawn .ge-head, .appwin.aw-drawn .pv-head, .appwin.aw-drawn .pp-head { padding-right: 104px; }
 .aw-ctl { position: fixed; top: 0; right: 6px; z-index: 40; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 6px; }
 .aw-terminal .aw-ctl { height: 46px; }

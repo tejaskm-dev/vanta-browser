@@ -25,3 +25,13 @@ export async function toggleFullscreen() {
   }
   w.setFullscreen(!(await w.isFullscreen()));
 }
+
+// macOS hides the window buttons in full screen. Say so on <html>, so the tab
+// strip and app window headers stop keeping room for them.
+export function watchFullscreen() {
+  const w = win();
+  if (!w || !isMac) return;
+  const check = () => w.isFullscreen().then(f => document.documentElement.classList.toggle('fullscreen', f)).catch(() => {});
+  check();
+  w.onResized(check).catch(() => {});
+}

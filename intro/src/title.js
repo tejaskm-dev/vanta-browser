@@ -189,8 +189,63 @@ export function createLogo(img, kind = 'thorn') {
   };
 }
 
-function presents(ctx, t) {
+// μLearn ASI's mark, large, with "presents" under it. The mark surfaces from
+// left to right out of a blur, as the intro's words do, and goes the same way.
+const MARK_W = 1080, MARK_PAD = 48;
+let markLayer = null;
+function presents(ctx, t, img) {
   if (t < T.presents - 0.1 || t > T.presentsOut + 1.6) return;
+  if (!img) return presentsType(ctx, t);
+  const w = MARK_W, h = Math.round((w * img.height) / img.width);
+  const cy = H / 2 - 52;
+  const e = E.out(clamp((t - T.presents) / 2.1));
+  const out = E.inOut(clamp((t - T.presentsOut) / 1.3));
+  const blur = (1 - e) * 16 + out * 18;
+  const sharp = clamp((e - 0.3) / 0.7) * (1 - out) ** 2;
+  const soft = 560;
+  const edge = lerp(-soft, w + MARK_PAD * 2, E.inOut(clamp((t - T.presents) / 1.8)));
+
+  markLayer ??= makeCanvas(w + MARK_PAD * 2, h + MARK_PAD * 2);
+  const g = markLayer.getContext('2d');
+  g.save();
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, markLayer.width, markLayer.height);
+  if (blur > 0.6) {
+    g.globalAlpha = Math.min(1, blur / 5) * 0.85 * (1 - out * 0.4);
+    g.shadowColor = INK.bone;
+    g.shadowBlur = blur;
+    g.shadowOffsetX = 20000;
+    g.drawImage(img, MARK_PAD - 20000, MARK_PAD, w, h);
+    g.shadowColor = 'transparent';
+  }
+  g.globalAlpha = sharp;
+  g.drawImage(img, MARK_PAD, MARK_PAD, w, h);
+  // The reveal's soft leading edge.
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'destination-in';
+  const grad = g.createLinearGradient(edge, 0, edge + soft, 0);
+  grad.addColorStop(0, 'rgba(0,0,0,1)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, markLayer.width, markLayer.height);
+  g.restore();
+
+  // A slow drift closer while it holds.
+  const drift = 1 + 0.03 * E.inOut(clamp((t - T.presents) / (T.presentsOut + 1.3 - T.presents)));
+  ctx.save();
+  ctx.translate(W / 2, cy + (1 - e) * 10 - out * 14);
+  ctx.scale(drift, drift);
+  ctx.drawImage(markLayer, -markLayer.width / 2, -markLayer.height / 2);
+  ctx.restore();
+
+  const fb = 'italic 400 44px "Cormorant Garamond", Georgia, serif', b = 'presents';
+  ctx.font = fb;
+  const wb = ctx.measureText(b).width;
+  revealRun(ctx, b, W / 2 - wb / 2, cy + h / 2 + 108, t, T.presents + 1.2, T.presentsOut + 0.1, fb, '#b9b2a6', { stagger: 0.07, dur: 1.3 });
+}
+
+// The same card in type, if the mark couldn't be loaded.
+function presentsType(ctx, t) {
   const a = '\u03bcLearn', b = 'presents';
   const fa = 'normal 600 34px "Geist", system-ui, sans-serif';
   const fb = 'italic 400 40px "Cormorant Garamond", Georgia, serif';
@@ -208,7 +263,7 @@ export function drawTitle(ctx, c, S) {
   const leave = c.leave >= 0 ? t - c.leave : -1;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
-  presents(ctx, t);
+  presents(ctx, t, S.img?.mulearn);
   if (t < T.lens) return;
 
   const appear = E.out(clamp((t - T.lens) / 1.9));

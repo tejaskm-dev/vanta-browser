@@ -23,10 +23,15 @@ export async function loadFonts() {
 }
 
 export async function loadAll(base, logo = 'thorn') {
-  const names = { lens: 'lens-ring.webp', logo: `title-${logo === 'blade' ? 'blade' : 'thorn'}.webp` };
+  const names = { lens: 'lens-ring.webp', logo: `title-${logo === 'blade' ? 'blade' : 'thorn'}.webp`, mulearn: 'mulearn-asi.webp' };
+  // Without μLearn's mark the card falls back to type, so it never holds the intro up.
+  const optional = new Set(['mulearn']);
   const keys = Object.keys(names);
   const [imgs] = await Promise.all([
-    Promise.all(keys.map(k => loadImage(new URL(names[k], base).href))),
+    Promise.all(keys.map(k => {
+      const p = loadImage(new URL(names[k], base).href);
+      return optional.has(k) ? p.catch(() => null) : p;
+    })),
     loadFonts(),
   ]);
   return Object.fromEntries(keys.map((k, i) => [k, imgs[i]]));

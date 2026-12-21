@@ -4,7 +4,9 @@
 #
 # Start it by pushing a tag that matches the version in tauri.conf.json:
 #   git tag v0.2.0 && git push origin v0.2.0
-# or from the Actions tab (Run workflow), which uses that version.
+# or from the Actions tab (Run workflow), which uses that version. A manual run
+# only publishes when "publish" is ticked; otherwise the release stays a draft,
+# which only people with write access to the repository can see.
 #
 # Needs two repository secrets: TAURI_SIGNING_PRIVATE_KEY (the updater key file's
 # contents) and TAURI_SIGNING_PRIVATE_KEY_PASSWORD (empty if it has none).
@@ -15,6 +17,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release when every check passes (off = test build, kept as a private draft)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -215,6 +222,7 @@ jobs:
   publish:
     name: Publish
     needs: [meta, build, linux-start]
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release

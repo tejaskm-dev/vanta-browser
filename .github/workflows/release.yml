@@ -263,6 +263,9 @@ jobs:
           chmod +x "$app"
           # What the README tells players to install for AppImages.
           if [ "${{ matrix.os }}" = "ubuntu-22.04" ]; then sudo apt-get install -y libfuse2; else sudo apt-get install -y libfuse2t64; fi
+          # AppImages use the computer's own graphics libraries (they must match
+          # its driver). Every Ubuntu desktop has these; GitHub's server image doesn't.
+          sudo apt-get install -y libegl1 libgl1 libgl1-mesa-dri
           echo "BIN=$PWD/$app" >> "$GITHUB_ENV"
 
       - name: Start VANTA

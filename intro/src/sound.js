@@ -479,7 +479,9 @@ class Sound {
   }
 }
 
-export const sound = new Sound();
+// One engine per page, even when the dev server reloads this file: a second
+// copy would be silent while the first kept playing.
+export const sound = (globalThis.__invitationSound ??= new Sound());
 
 /* Helpers */
 

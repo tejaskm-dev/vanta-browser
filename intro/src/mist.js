@@ -42,7 +42,7 @@ function tinted(src, color) {
   return c;
 }
 
-function bat(g, x, y, s, flap, rot, alpha) {
+export function bat(g, x, y, s, flap, rot, alpha) {
   g.save();
   g.translate(x, y);
   g.rotate(rot);

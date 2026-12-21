@@ -7,8 +7,9 @@ import { vnoise, makeMotes, drawMotes, sans, makeFog } from './draw.js';
 import { revealRun } from './type.js';
 import { drawIris, drawRing, HOLE } from './lens.js';
 import { LINES } from './script.js';
+import { createMarkMist, MARK_SETTLED } from './markmist.js';
 
-export const T_TITLE = { presents: 1.0, presentsOut: 4.9, lens: 6.0, open: 7.7, push: 8.8, logo: 10.2, thorns: 10.5, ready: 13.6 };
+export const T_TITLE = { presents: 0.6, zoom: 4.6, cut: 5.42, lens: 5.28, open: 7.1, push: 8.2, logo: 9.6, thorns: 9.9, ready: 13.0 };
 const T = T_TITLE;
 const R0 = 230, HT = 470, RMAX = HT / HOLE;
 const motes = makeMotes(46, 23, [W / 2 - HT, H / 2 - HT, HT * 2, HT * 2]);
@@ -189,59 +190,66 @@ export function createLogo(img, kind = 'thorn') {
   };
 }
 
-// μLearn ASI's mark, large, with "presents" under it. The mark surfaces from
-// left to right out of a blur, as the intro's words do, and goes the same way.
-const MARK_W = 1080, MARK_PAD = 48;
-let markLayer = null;
+// μLearn ASI's mark takes form out of red mist. Then a quick push into the
+// round of its "a": by the time the mark tears away, that round is the lens.
+const MARK_W = 1080;
+// The a's counter in mulearn-asi.webp, as fractions of the picture.
+const A_HOLE = { x: 1454.5 / 2400, y: 225.4 / 665, r: 117.5 / 2400 };
+let markMist = null;
 function presents(ctx, t, img) {
-  if (t < T.presents - 0.1 || t > T.presentsOut + 1.6) return;
   if (!img) return presentsType(ctx, t);
-  const w = MARK_W, h = Math.round((w * img.height) / img.width);
-  const cy = H / 2 - 52;
-  const e = E.out(clamp((t - T.presents) / 2.1));
-  const out = E.inOut(clamp((t - T.presentsOut) / 1.3));
-  const blur = (1 - e) * 16 + out * 18;
-  const sharp = clamp((e - 0.3) / 0.7) * (1 - out) ** 2;
-  const soft = 560;
-  const edge = lerp(-soft, w + MARK_PAD * 2, E.inOut(clamp((t - T.presents) / 1.8)));
+  if (t > T.cut + 0.8) return;
+  markMist ??= createMarkMist(img, MARK_W); // made in the dark, before it shows
+  if (t < T.presents) return;
+  const mm = markMist, w = mm.w, h = mm.h;
+  const tau = t - T.presents;
+  const x0 = W / 2 - w / 2, y0 = H / 2 - 52 - h / 2;
+  const hx = x0 + A_HOLE.x * w, hy = y0 + A_HOLE.y * h;
+  // While it holds it leans toward the "a"; then the push, which ends with the
+  // a's hole centred and just larger than the whole lens, so the lens sits
+  // inside it with the letter wrapped around its ring.
+  const lean = 1 + 0.03 * E.inOut(clamp((tau - 2.4) / (T.zoom - T.presents - 2.4)));
+  const z = E.inOut(clamp((t - T.zoom) / (T.cut - T.zoom)));
+  const s = Math.pow(lean, 1 - z) * Math.pow((R0 * 1.04) / (A_HOLE.r * w), z);
+  const place = g => {
+    g.translate(lerp(hx, W / 2, z), lerp(hy, H / 2, z));
+    g.scale(s, s);
+    g.translate(x0 - hx, y0 - hy);
+  };
 
-  markLayer ??= makeCanvas(w + MARK_PAD * 2, h + MARK_PAD * 2);
-  const g = markLayer.getContext('2d');
-  g.save();
-  g.globalCompositeOperation = 'source-over';
-  g.clearRect(0, 0, markLayer.width, markLayer.height);
-  if (blur > 0.6) {
-    g.globalAlpha = Math.min(1, blur / 5) * 0.85 * (1 - out * 0.4);
-    g.shadowColor = INK.bone;
-    g.shadowBlur = blur;
-    g.shadowOffsetX = 20000;
-    g.drawImage(img, MARK_PAD - 20000, MARK_PAD, w, h);
-    g.shadowColor = 'transparent';
+  if (t < T.cut - 0.12) {
+    ctx.save();
+    place(ctx);
+    if (tau < MARK_SETTLED) mm.condense(ctx, tau);
+    else mm.mark(ctx, 1, mm.glowAt(tau));
+    ctx.restore();
+  } else {
+    // The cut: the mark tears in bands and goes, while the lens arrives.
+    const amp = kf(t, [[T.cut - 0.12, 0.4], [T.cut, 1], [T.cut + 0.18, 0.45], [T.cut + 0.3, 0.85], [T.cut + 0.6, 0]]);
+    const gone = E.in(clamp((t - T.cut) / 0.55));
+    const frame = Math.floor(t * 24);
+    const bands = 9;
+    for (let k = 0; k < bands; k++) {
+      const hs = hash(frame, k, 11);
+      const off = hs % 3 === 0 ? (hs % 2 ? 1 : -1) * (14 + (hs % 80)) * amp : 0;
+      const al = (1 - gone) * (hs % 7 === 0 ? 0.25 : 1);
+      if (al <= 0.01) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, (k / bands) * H, W, H / bands + 1);
+      ctx.clip();
+      ctx.translate(off, 0);
+      place(ctx);
+      mm.mark(ctx, al, mm.glowAt(tau) + 0.5 * amp);
+      mm.fringe(ctx, amp * al);
+      ctx.restore();
+    }
   }
-  g.globalAlpha = sharp;
-  g.drawImage(img, MARK_PAD, MARK_PAD, w, h);
-  // The reveal's soft leading edge.
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'destination-in';
-  const grad = g.createLinearGradient(edge, 0, edge + soft, 0);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, markLayer.width, markLayer.height);
-  g.restore();
-
-  // A slow drift closer while it holds.
-  const drift = 1 + 0.03 * E.inOut(clamp((t - T.presents) / (T.presentsOut + 1.3 - T.presents)));
-  ctx.save();
-  ctx.translate(W / 2, cy + (1 - e) * 10 - out * 14);
-  ctx.scale(drift, drift);
-  ctx.drawImage(markLayer, -markLayer.width / 2, -markLayer.height / 2);
-  ctx.restore();
 
   const fb = 'italic 400 44px "Cormorant Garamond", Georgia, serif', b = 'presents';
   ctx.font = fb;
   const wb = ctx.measureText(b).width;
-  revealRun(ctx, b, W / 2 - wb / 2, cy + h / 2 + 108, t, T.presents + 1.2, T.presentsOut + 0.1, fb, '#b9b2a6', { stagger: 0.07, dur: 1.3 });
+  revealRun(ctx, b, W / 2 - wb / 2, y0 + h + 108, t, T.presents + 2.0, T.zoom - 0.6, fb, '#b9b2a6', { stagger: 0.07, dur: 1.3 });
 }
 
 // The same card in type, if the mark couldn't be loaded.
@@ -254,8 +262,8 @@ function presentsType(ctx, t) {
   ctx.font = fb;
   const wb = ctx.measureText(b).width;
   const gap = 14, x = W / 2 - (wa + gap + wb) / 2, y = H / 2 + 12;
-  revealRun(ctx, a, x, y, t, T.presents, T.presentsOut, fa, INK.bone, { stagger: 0.07, dur: 1.2 });
-  revealRun(ctx, b, x + wa + gap, y, t, T.presents + 0.75, T.presentsOut + 0.15, fb, '#b9b2a6', { stagger: 0.06, dur: 1.2 });
+  revealRun(ctx, a, x, y, t, T.presents + 0.4, T.zoom, fa, INK.bone, { stagger: 0.07, dur: 1.2 });
+  revealRun(ctx, b, x + wa + gap, y, t, T.presents + 1.15, T.zoom + 0.15, fb, '#b9b2a6', { stagger: 0.06, dur: 1.2 });
 }
 
 export function drawTitle(ctx, c, S) {
@@ -266,7 +274,9 @@ export function drawTitle(ctx, c, S) {
   presents(ctx, t, S.img?.mulearn);
   if (t < T.lens) return;
 
-  const appear = E.out(clamp((t - T.lens) / 1.9));
+  // The lens flickers in over the a's round, in the same cut that tears the mark away.
+  const ap = clamp((t - T.lens) / 0.42);
+  const appear = E.out(ap) * (ap < 1 && hash(Math.floor(t * 30), 5, 9) % 3 === 0 ? 0.3 : 1);
   const push = E.inOut(clamp((t - T.push) / 2.1));
   // The camera never quite stops: a slow breath once we are inside.
   const R = R0 * Math.pow(RMAX / R0, push) * (0.95 + 0.05 * appear) * (1 + 0.007 * Math.sin(t * 0.4) * push);

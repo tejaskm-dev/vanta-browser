@@ -101,9 +101,11 @@ export function fxC(t, leave = -1) {
   // The iris catching light as it opens, and as it shuts.
   const open = t > TT.open ? Math.exp(-(t - TT.open) * 3.2) * clamp((t - TT.open) / 0.06) : 0;
   const shut = leave >= 0 ? Math.exp(-(((leave - 0.92) / 0.12) ** 2)) : 0;
+  // The cut from μLearn's "a" to the lens.
+  const cut = hits(t, [[TT.cut - 0.12, 0.1, 0.12], [TT.cut, 0.16, 0.28], [TT.cut + 0.3, 0.12, 0.16]]);
   return {
-    glitch: shut * 0.18,
-    split: 0.45 + hb * 0.7 + open * 2.4,
+    glitch: Math.max(shut * 0.18, cut),
+    split: 0.45 + hb * 0.7 + open * 2.4 + cut * 4,
     scan: 0, grain: 0.04, curve: 0, crt: 1,
     flash: open * 0.08,
     vig: 0.45 + hb * 0.08,

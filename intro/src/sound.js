@@ -66,8 +66,12 @@ const CUES = {
     [0.36, s => s.say('v-question')],
   ],
   C: [
-    [C.presents, s => s.fx('fx-bell', 0.38, { rate: 0.94 })],
-    [C.open - 4, s => s.fx('fx-riser', 0.62)],
+    // μLearn's mark out of red mist, the push into its "a", the cut to the lens.
+    [C.presents, s => { s.synth('mist'); s.fx('fx-whoosh', 0.22, { rate: 0.5 }); }],
+    [C.presents + 2.7, s => s.fx('fx-bell', 0.36, { rate: 0.94 })],
+    [C.zoom + 0.05, s => s.fx('fx-whoosh', 0.5, { rate: 1.15 })],
+    [C.cut - 0.02, s => { tear(0.75, 1.1, 0.3)(s); s.fx('fx-impact', 0.45, { rate: 1.15 }); s.synth('thump'); }],
+    [C.open - 3, s => s.fx('fx-riser', 0.62, { offset: 1 })],
     [C.open, s => s.fx('fx-impact', 1)],
     [C.push, s => s.fx('fx-whoosh', 0.55)],
     [C.logo, s => { s.fx('fx-choir', 0.8); s.fx('fx-impact', 0.38, { rate: 0.85 }); }],
@@ -446,6 +450,23 @@ class Sound {
       src.connect(f).connect(g).connect(out);
       src.start(now, Math.random() * 0.5);
       src.stop(now + 0.03);
+    } else if (kind === 'mist') {
+      // A dark breath of air rising: noise through a slowly opening low-pass.
+      const src = ctx.createBufferSource();
+      src.buffer = noise(ctx);
+      src.loop = true;
+      const f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = 'lowpass';
+      f.Q.value = 0.7;
+      f.frequency.setValueAtTime(180, now);
+      f.frequency.exponentialRampToValueAtTime(900, now + 1.8);
+      f.frequency.exponentialRampToValueAtTime(260, now + 3.2);
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.16 * level, now + 1.4);
+      g.gain.linearRampToValueAtTime(0, now + 3.3);
+      src.connect(f).connect(g).connect(out);
+      src.start(now);
+      src.stop(now + 3.4);
     } else if (kind === 'swish') {
       const src = ctx.createBufferSource();
       src.buffer = noise(ctx);
@@ -461,7 +482,7 @@ class Sound {
       src.start(now);
       src.stop(now + 0.4);
     }
-    setTimeout(() => out.disconnect(), 2000);
+    setTimeout(() => out.disconnect(), kind === 'mist' ? 4000 : 2000);
   }
 
   // The music is played once, off the main thread, into loops.

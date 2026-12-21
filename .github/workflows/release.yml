@@ -246,12 +246,17 @@ jobs:
           path: pkgs
 
       - name: Virtual screen
+        timeout-minutes: 8
         run: |
+          # Ubuntu 24.04 runners can spend minutes re-indexing man pages after
+          # every apt install; nothing here needs them.
+          sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update
           sudo apt-get install -y xvfb xauth dbus-x11 imagemagick
 
       - name: Install the .deb
         if: matrix.pkg == 'deb'
+        timeout-minutes: 8
         run: |
           deb=$(find pkgs -name '*.deb' | head -n1)
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o DPkg::Lock::Timeout=120 "./$deb"

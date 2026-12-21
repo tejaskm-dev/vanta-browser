@@ -22,7 +22,7 @@ const load = (k, d) => {
 export const DEFAULTS = {
   // Appearance
   theme: 'vanta', mode: 'dark', showHome: false, homePage: NEWTAB, bookmarksBar: true, tabPreviews: true,
-  fontSize: 'medium', pageZoom: 100, sidePanel: 'right', motion: 'full', wallpaper: 'crimson', wallMotion: true, avatar: 'auto',
+  fontSize: 'medium', pageZoom: 100, sidePanel: 'right', motion: 'full', wallpaper: 'crimson', avatar: 'auto',
   // Search, startup, downloads
   searchEngine: 'google', suggestions: true, startup: 'newtab', startupPages: [], downloadsAsk: false,
   downloadsPath: '~/Downloads', downloadBubble: true,

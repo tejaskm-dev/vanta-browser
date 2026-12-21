@@ -129,7 +129,6 @@ const SECTIONS = [
       { kind: 'select', k: 'theme', label: 'Theme', options: [['vanta', 'VANTA (red)'], ['ink', 'Ink'], ['paper', 'Paper']] },
       { kind: 'select', k: 'mode', label: 'Mode', options: [['dark', 'Dark'], ['light', 'Light'], ['device', 'Device']] },
       { kind: 'wallpaper', k: 'wallpaper', label: 'New Tab page background' },
-      { kind: 'toggle', k: 'wallMotion', label: 'Animate background', sub: 'Slight, slow movement on the New Tab page. Pauses while Energy Saver is on.' },
       { kind: 'toggle', k: 'showHome', label: 'Show home button', sub: 'New Tab page' },
       { kind: 'toggle', k: 'bookmarksBar', label: 'Show bookmarks bar' },
       { kind: 'toggle', k: 'tabPreviews', label: 'Show tab preview images', sub: 'Tab hover cards show a preview image' },

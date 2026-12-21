@@ -43,8 +43,37 @@ export const UI = {
   footer: 'Provided by μLearn',
 };
 
-// Accepting answers. Anything else is a refusal, and refusals are not accepted.
-export const ACCEPT = /^\s*(i\s+(do\s+)?accept|accept(ed)?|yes|yeah|yep|y|i\s+do|i\s+will|ok(ay)?)\s*[.!]*\s*$/i;
+// His question has one answer. Any way of saying yes is accepted ("yes I do",
+// "Yes, I accept.", "of course", "yesss", "haan", 👍). Anything with a no in it
+// ("not yet", "I don't accept", "yes… no") is a refusal, and so is anything
+// that isn't an answer ("maybe", "do I have a choice?"): refusals are not accepted.
+
+// Lower case, plain letters, straight apostrophes, and runs of one letter
+// squashed ("yesss" → "yes"; the word lists below get the same treatment).
+const squash = s => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[’‘`´]/g, "'").replace(/(.)\1+/g, '$1');
+const words = list => new Set(list.split(' ').map(squash));
+
+// Phrases that contain a "no" but say yes.
+const YES_AFTER_ALL = ['why not', 'no doubt', 'no problem', 'no prob', 'no question', 'no questions asked',
+  'no hesitation', "can't wait", 'cant wait', 'without a doubt', 'not a problem', "don't mind", 'dont mind'].map(squash);
+const NO = words("no nope nah naw na nay not never dont don't doesnt won't wont cant can't cannot shant refuse refused decline declined reject rejected deny denied nein non nahi nahin illa venda vendaa nvm nevermind");
+const YES = words('yes yess yeah yea ya yah ye yep yup yas yass yus yesh y aye sure ok okay oke okie k kk alright alrighty aight fine bet deal ' +
+  'accept accepted accepting acceptance agree agreed consent absolutely definitely certainly obviously indeed affirmative gladly happily always ready ofc ' +
+  'athe aathe sheri seri sari haan haa ha ji hanji aama howdu si oui ja da ' +
+  'അതെ ശരി ഉവ്വ് हाँ हां हा जी ஆம் ஆமா சரி ಹೌದು');
+const YES_PHRASES = ['i do', 'i will', 'i shall', 'of course', 'count me in', "i'm in", 'im in', 'i am in', "let's go", 'lets go',
+  'do it', 'bring it', 'with pleasure', 'go ahead', 'you bet', 'theek hai', 'thik hai'].map(squash);
+const YES_SIGN = /👍|👌|✅|✔|☑|🫡|🤝|💯/u, NO_SIGN = /👎|❌|🚫|✋|🙅|⛔/u;
+
+export function accepts(answer) {
+  if (NO_SIGN.test(answer)) return false;
+  let text = ` ${squash(answer).replace(/[^\p{L}\p{M}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim()} `;
+  for (const p of YES_AFTER_ALL) text = text.split(` ${p} `).join(' yes ');
+  const toks = text.trim().split(' ').map(w => w.replace(/^'+|'+$/g, '')).filter(Boolean);
+  if (toks.some(w => NO.has(w) || NO.has(w.replace(/'/g, '')))) return false;
+  return YES_SIGN.test(answer) || toks.some(w => YES.has(w)) || YES_PHRASES.some(p => text.includes(` ${p} `));
+}
 
 export function greeting(d = new Date()) {
   const h = d.getHours();

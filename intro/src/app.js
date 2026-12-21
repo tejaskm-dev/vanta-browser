@@ -11,7 +11,7 @@ import { fxA, fxQ, fxC } from './fx.js';
 import { makeEyes, createEyeLayer } from './eyes.js';
 import { makeRoses, createRoseLayer } from './roses.js';
 import { createVines, LETTER_ROOTS, TITLE_ROOTS } from './vines.js';
-import { LINES, ACCEPT, greeting } from './script.js';
+import { LINES, accepts, greeting } from './script.js';
 import { drawSentence } from './type.js';
 import { sound } from './sound.js';
 
@@ -203,7 +203,7 @@ export function mountIntro(root, options = {}) {
     const answer = q.answer.trim();
     if (!answer) return;
     const reacting = q.react >= 0 && q.t - q.react < 2.6;
-    if (ACCEPT.test(answer)) {
+    if (accepts(answer)) {
       q.accept = q.t;
       sound.event('accept');
       input.blur();

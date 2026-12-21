@@ -336,9 +336,28 @@ jobs:
     needs: [meta, build, linux-start, windows-install]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.meta.outputs.tag }}
     steps:
+      # The manifest is written while the release is a draft, so its links go
+      # through GitHub's API, which allows 60 requests an hour per network for
+      # visitors who aren't signed in: a lab of players on one Wi-Fi would hit
+      # that. Point every link at the normal download address instead.
+      - name: Use public download links in latest.json
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern latest.json --output latest.json --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | {key: (.apiUrl | split("/") | last), value: .name}] | from_entries' > names.json
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          jq --arg base "$base" --slurpfile names names.json '
+            .platforms |= with_entries(
+              .value.url |= (
+                if startswith("https://api.github.com/") then
+                  ($names[0][(split("/") | last)] // error("No asset for \(.)")) as $n | "\($base)/\($n | @uri)"
+                else . end))' latest.json > latest.new.json
+          jq -r '.platforms | to_entries[] | "\(.key)\t\(.value.url)"' latest.new.json
+          mv latest.new.json latest.json
+          gh release upload "$TAG" latest.json --repo "$GITHUB_REPOSITORY" --clobber
+
       - name: Publish the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.meta.outputs.tag }}
         run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

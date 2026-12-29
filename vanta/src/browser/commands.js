@@ -35,6 +35,7 @@ export const COMMANDS = {
   print: () => (isWeb() ? web.print(tab().id) : window.print()),
   files: () => openPage('vanta://files'),
   terminal: () => B.newTab('vanta://terminal', { focusOmni: false }),
+  path: () => openPage('vanta://path'),
   find: () => B.find({ open: true, n: getB().find.n + 1 }),
   'find-next': () => B.find({ open: true, step: 1, n: getB().find.n + 1 }),
   'find-prev': () => B.find({ open: true, step: -1, n: getB().find.n + 1 }),

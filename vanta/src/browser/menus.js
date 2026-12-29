@@ -72,6 +72,7 @@ export function mainMenu() {
       SEP,
       c('files', 'Files', 'folder'),
       c('terminal', 'Terminal', 'terminal'),
+      c('path', 'The Path', 'grid'),
       c('view-source', 'View source', 'code'),
       c('devtools', 'Developer tools', 'code'),
     ] },

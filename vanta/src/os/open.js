@@ -10,6 +10,7 @@ export function appFor(path) {
   try { n = stat(path); } catch { /* missing */ }
   if (!n) return null;
   if (n.type === 'dir') return 'files';
+  if (/\.(mzl\.json|mzl)$/i.test(path)) return 'path';
   const type = typeOf(path.split('/').pop());
   if (type === 'image') return 'viewer';
   if (type === 'video' || type === 'audio') return 'player';

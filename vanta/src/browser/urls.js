@@ -18,6 +18,7 @@ export const PAGES = {
   extensions: 'Extensions',
   files: 'Files',
   terminal: 'Terminal',
+  path: 'The Path',
   editor: 'Text Editor',
   viewer: 'Image Viewer',
   player: 'Videos',
